@@ -1691,32 +1691,32 @@
  },
  "80": {
   "partidos": [
-   "Partido de La Matanza",
-   "Comuna 8",
-   "Comuna 9",
-   "Partido de Tres de Febrero",
    "Comuna 10",
    "Comuna 11",
+   "Comuna 13",
    "Comuna 15",
-   "Comuna 13"
+   "Comuna 8",
+   "Comuna 9",
+   "Partido de La Matanza",
+   "Partido de Tres de Febrero"
   ],
   "localidades": [
-   "Villa Celina",
-   "Villa Riachuelo",
-   "Villa Lugano",
-   "Mataderos",
-   "Liniers",
-   "Ciudadela",
-   "Versalles",
-   "Villa Real",
-   "José Ingenieros",
-   "Villa Devoto",
-   "Villa del Parque",
    "Agronomía",
-   "Parque Chas",
-   "Villa Ortúzar",
+   "Belgrano",
+   "Ciudadela",
    "Colegiales",
-   "Belgrano"
+   "José Ingenieros",
+   "Liniers",
+   "Mataderos",
+   "Parque Chas",
+   "Versalles",
+   "Villa Celina",
+   "Villa del Parque",
+   "Villa Devoto",
+   "Villa Lugano",
+   "Villa Ortúzar",
+   "Villa Real",
+   "Villa Riachuelo"
   ],
   "description": "Barrio Sarmiento - Liniers - Belgrano"
  },
@@ -4348,27 +4348,25 @@
  },
  "236": {
   "partidos": [
-   "Partido de La Matanza",
-   "Partido de Morón",
    "Partido de Ituzaingó",
+   "Partido de La Matanza",
+   "Partido de Marcos Paz",
    "Partido de Merlo",
-   "Partido de Marcos Paz"
+   "Partido de Morón"
   ],
   "localidades": [
-   "Ramos Mejía",
-   "Morón",
    "Castelar",
+   "González Catán",
+   "Gregorio de Laferrere",
+   "Isidro Casanova",
    "Ituzaingó",
    "Libertad",
-   "Merlo",
-   "Pontevedra",
-   "González Catán",
-   "Rafael Castillo",
-   "Gregorio de Laferrere",
-   "Haedo",
-   "Isidro Casanova",
    "Marcos Paz",
-   "Mariano Acosta"
+   "Mariano Acosta",
+   "Merlo",
+   "Morón",
+   "Pontevedra",
+   "Rafael Castillo"
   ],
   "description": "Morón - Catán - Merlo - Laferrere - Pontevedra"
  },
@@ -7943,5 +7941,18 @@
    "Villa Adelina (San Isidro)"
   ],
   "description": "Puente Saavedra - Presidente Derqui"
+ },
+ "228D": {
+  "partidos": [
+   "Partido de Baradero",
+   "Partido de Zárate"
+  ],
+  "localidades": [
+   "Baradero",
+   "Lima",
+   "San Pedro",
+   "Zárate"
+  ],
+  "description": "Zárate - San Pedro"
  }
 }

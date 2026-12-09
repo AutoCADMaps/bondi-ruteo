@@ -10,7 +10,7 @@ import L from "leaflet"
 
 import "leaflet/dist/leaflet.css"
 
-import { MoreVertical, PanelLeftClose, PanelLeftOpen, Eye, EyeOff, ChevronRight, ChevronDown, FolderPlus, Folder as FolderIcon, LogOut, Undo2, Redo2, Maximize2, Minimize2, UploadCloud, Database, Sun, Moon, MapPin, Trash2, X } from "lucide-react"
+import { MoreVertical, PanelLeftClose, PanelLeftOpen, Eye, EyeOff, ChevronRight, ChevronDown, FolderPlus, Folder as FolderIcon, LogOut, Undo2, Redo2, Maximize2, Minimize2, UploadCloud, Database, Sun, Moon, MapPin, Trash2, X, Workflow } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
@@ -24,6 +24,7 @@ import { StopImageField } from "@/components/admin/stop-image-field"
 import { StopStreetView } from "@/components/admin/stop-street-view"
 import { MindMapIconPicker } from "@/components/admin/mind-map-icon-picker"
 import { LineZonesDialog } from "@/components/admin/line-zones-dialog"
+import { MindMapDialog } from "@/components/admin/mindmap-dialog"
 import { CheckToggle } from "@/components/ui/check-toggle"
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -1046,7 +1047,8 @@ export function LineEditor() {
   const multiSelRef = useRef<Set<string>>(new Set())
   const stopMarkersRef = useRef<Map<string, L.Marker>>(new Map())
   const [bulkOpen, setBulkOpen] = useState(false)
-  const [bulkRamalRef, setBulkRamalRef] = useState("")
+  // Ramales elegidos para asignar/quitar en bloque (se pueden tildar varios).
+  const [bulkRamalRefs, setBulkRamalRefs] = useState<Set<string>>(new Set())
   const [bulkFilter, setBulkFilter] = useState("")
   const [bulkMode, setBulkMode] = useState<"assign" | "remove">("assign")
   const [bulkChoice, setBulkChoice] = useState<"auto" | "first" | "second" | "both">("auto")
@@ -1076,6 +1078,7 @@ export function LineEditor() {
 
   // Diálogo de partidos y localidades (por línea entera, no por ramal).
   const [zonesOpen, setZonesOpen] = useState(false)
+  const [mindMapOpen, setMindMapOpen] = useState(false)
 
   const [quickEditRef, setQuickEditRef] = useState("")
 
@@ -2005,44 +2008,52 @@ export function LineEditor() {
     return () => window.removeEventListener("keydown", onKey)
   }, [bulkOpen, selectedStop])
 
-  // Asigna (o quita) un ramal a todas las paradas seleccionadas. Las que no
-  // pasan cerca del trazado del ramal se omiten, igual que en el diálogo
-  // individual (que no deja asignar si no hay "pasada").
+  // Asigna (o quita) los ramales elegidos a todas las paradas seleccionadas.
+  // Para cada ramal, las paradas que no pasan cerca de su trazado se omiten,
+  // igual que en el diálogo individual (que no deja asignar si no hay "pasada").
   function applyBulkAssign() {
-    const ramal = lines.find((l) => (l.ramalRef ?? "").trim() === bulkRamalRef)
-    if (!ramal) return
+    const ramales = lines.filter((l) => bulkRamalRefs.has((l.ramalRef ?? "").trim()))
+    if (ramales.length === 0) return
     const updates = new Map<string, Stop>()
-    let skipped = 0
-    for (const st of stops) {
-      if (!multiSelectedIds.has(st.id)) continue
-      if (bulkMode === "remove") {
-        const rest = st.lines.filter((l) => l.ramalRef !== bulkRamalRef)
-        if (rest.length !== st.lines.length) updates.set(st.id, { ...st, lines: rest })
-        continue
+    // Paradas omitidas por ramal (no pasan cerca de su trazado).
+    const skippedBy = new Map<string, number>()
+    for (const ramal of ramales) {
+      const ref = (ramal.ramalRef ?? "").trim()
+      for (const original of stops) {
+        if (!multiSelectedIds.has(original.id)) continue
+        // Lo que ya cambió con otro ramal de esta misma tanda.
+        const st = updates.get(original.id) ?? original
+        if (bulkMode === "remove") {
+          const rest = st.lines.filter((l) => l.ramalRef !== ref)
+          if (rest.length !== st.lines.length) updates.set(st.id, { ...st, lines: rest })
+          continue
+        }
+        let passages = findStopPassages(st, ramal)
+        if (passages.length === 0) {
+          const np = bulkForce ? nearestPoint(st, ramal) : null
+          if (np === null) { skippedBy.set(ref, (skippedBy.get(ref) ?? 0) + 1); continue }
+          passages = [np]
+        }
+        const rest = st.lines.filter((l) => l.ramalRef !== ref)
+        const useSecond = bulkChoice === "second" || (bulkChoice === "auto" && passages.length > 1 && sidePassage(st, ramal, passages) === 1)
+        const add: StopLineRef[] =
+          bulkChoice === "both" && passages.length > 1
+            ? passages.map((order) => ({ ramalRef: ref, order }))
+            : useSecond && passages.length > 1
+              ? [{ ramalRef: ref, order: passages[1] }]
+              : [{ ramalRef: ref, order: passages[0] }]
+        updates.set(st.id, { ...st, lines: [...rest, ...add] })
       }
-      let passages = findStopPassages(st, ramal)
-      if (passages.length === 0) {
-        const np = bulkForce ? nearestPoint(st, ramal) : null
-        if (np === null) { skipped++; continue }
-        passages = [np]
-      }
-      const rest = st.lines.filter((l) => l.ramalRef !== bulkRamalRef)
-      const useSecond = bulkChoice === "second" || (bulkChoice === "auto" && passages.length > 1 && sidePassage(st, ramal, passages) === 1)
-      const add: StopLineRef[] =
-        bulkChoice === "both" && passages.length > 1
-          ? passages.map((order) => ({ ramalRef: bulkRamalRef, order }))
-          : useSecond && passages.length > 1
-            ? [{ ramalRef: bulkRamalRef, order: passages[1] }]
-            : [{ ramalRef: bulkRamalRef, order: passages[0] }]
-      updates.set(st.id, { ...st, lines: [...rest, ...add] })
     }
     if (updates.size > 0) {
       setStops((prev) => prev.map((st) => updates.get(st.id) ?? st))
       setDirtyStopIds((prev) => new Set([...prev, ...updates.keys()]))
     }
+    const skipped = [...skippedBy.entries()].map(([ref, n]) => `${n} en ${ref}`)
     setBulkSummary(
-      `${bulkMode === "remove" ? "Quitada de" : "Asignada a"} ${updates.size} parada${updates.size === 1 ? "" : "s"}` +
-        (skipped > 0 ? `, ${skipped} omitida${skipped === 1 ? "" : "s"} (no pasan cerca del ramal)` : "") +
+      `${bulkMode === "remove" ? "Quitado" : "Asignado"} ${ramales.length === 1 ? "1 ramal" : `${ramales.length} ramales`} ` +
+        `${bulkMode === "remove" ? "de" : "a"} ${updates.size} parada${updates.size === 1 ? "" : "s"}` +
+        (skipped.length > 0 ? `; omitidas por no pasar cerca: ${skipped.join(", ")}` : "") +
         ". Falta sincronizar."
     )
     setBulkOpen(false)
@@ -3982,14 +3993,21 @@ export function LineEditor() {
       const failed: { ref: string; error: string }[] = linesData.failed ?? []
       const stopsRes = await fetch("/api/admin/stops/publish", { method: "POST" })
       const stopsData = await stopsRes.json().catch(() => null)
+      // Orden del mapa esquemático de todas las líneas (local-data/mindmap-order.json).
+      const orderRes = await fetch("/api/admin/mindmap-order/publish", { method: "POST" })
+      const orderData = await orderRes.json().catch(() => null)
       const linesMsg =
         failed.length === 0
           ? `${linesData.published} línea(s)`
           : `${linesData.published} línea(s) — fallaron ${failed.length}: ${failed.map((x) => x.ref).join(", ")}`
+      const orderMsg =
+        orderRes.ok && orderData
+          ? `; orden del esquema: ${orderData.total} línea(s) a mano${orderData.removed ? `, ${orderData.removed} volvieron a automático` : ""}`
+          : ". Error al publicar el orden del esquema"
       setPublishMessage(
         stopsRes.ok && stopsData
-          ? `Publicado: ${linesMsg} y paradas de ${stopsData.published} ramal(es)`
-          : `Publicado: ${linesMsg}. Error al publicar las paradas`
+          ? `Publicado: ${linesMsg} y paradas de ${stopsData.published} ramal(es)${orderMsg}`
+          : `Publicado: ${linesMsg}. Error al publicar las paradas${orderMsg}`
       )
     } catch {
       setPublishMessage("Error al publicar")
@@ -4232,7 +4250,7 @@ export function LineEditor() {
 
               <button
 
-                title="Publicar todo: líneas y paradas (genera public/variants y public/stops)"
+                title="Publicar todo: líneas, paradas y orden del mapa esquemático (genera public/variants, public/stops y public/mindmap-order)"
 
                 className="p-1 text-muted-foreground hover:text-foreground"
 
@@ -4303,6 +4321,14 @@ export function LineEditor() {
               onClick={() => setZonesOpen(true)}
             >
               <MapPin className="h-3.5 w-3.5" />
+            </button>
+            <button
+              title={lineFilterRef ? "Mapa esquemático de la línea (ver y ordenar)" : "Mapa esquemático: primero elegí una línea"}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:opacity-40"
+              onClick={() => setMindMapOpen(true)}
+              disabled={!lineFilterRef}
+            >
+              <Workflow className="h-3.5 w-3.5" />
             </button>
             {lineFilterRef && (
               <button
@@ -4596,7 +4622,7 @@ export function LineEditor() {
           {multiSelectedIds.size > 0 ? (
             <>
               <span className="font-medium">{multiSelectedIds.size} parada{multiSelectedIds.size === 1 ? "" : "s"} seleccionada{multiSelectedIds.size === 1 ? "" : "s"}</span>
-              <Button size="sm" onClick={() => { setBulkSummary(null); setBulkOpen(true) }}>Asignar a un ramal…</Button>
+              <Button size="sm" onClick={() => { setBulkSummary(null); setBulkOpen(true) }}>Asignar a ramales…</Button>
               <Button size="sm" variant="outline" onClick={() => setMultiSelectedIds(new Set())}>Limpiar</Button>
             </>
           ) : (
@@ -4613,13 +4639,14 @@ export function LineEditor() {
         initialRef={lineFilterRef}
         allLines={lines.map((l) => ({ ref: l.ref, color: l.color, discontinued: l.discontinued, points: l.points }))}
       />
+      <MindMapDialog open={mindMapOpen} onOpenChange={setMindMapOpen} lineRef={lineFilterRef} />
 
       <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Asignar {multiSelectedIds.size} parada{multiSelectedIds.size === 1 ? "" : "s"} a un ramal</DialogTitle>
+            <DialogTitle>Asignar {multiSelectedIds.size} parada{multiSelectedIds.size === 1 ? "" : "s"} a ramales</DialogTitle>
             <DialogDescription>
-              Elegí el ramal. Las paradas que no pasan cerca de su trazado se omiten, salvo que tildes la opción de abajo. Tené en cuenta que después hay que sincronizar.
+              Elegí uno o varios ramales. Las paradas que no pasan cerca de su trazado se omiten, salvo que tildes la opción de abajo. Tené en cuenta que después hay que sincronizar.
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-center gap-3 text-xs">
@@ -4654,12 +4681,19 @@ export function LineEditor() {
               .sort(compareByRef)
               .map((l) => {
                 const key = (l.ramalRef ?? "").trim()
-                const active = bulkRamalRef === key
+                const active = bulkRamalRefs.has(key)
                 return (
                   <button
                     key={l.id}
                     type="button"
-                    onClick={() => setBulkRamalRef(key)}
+                    onClick={() =>
+                      setBulkRamalRefs((prev) => {
+                        const next = new Set(prev)
+                        if (next.has(key)) next.delete(key)
+                        else next.add(key)
+                        return next
+                      })
+                    }
                     className={"flex items-center gap-2 rounded px-2 py-1 text-left text-xs " + (active ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
                   >
                     <span className="inline-flex items-center justify-center rounded px-1.5 py-0.5 text-[10px] font-semibold text-white" style={{ backgroundColor: l.color, minWidth: "2.5rem" }}>
@@ -4672,8 +4706,9 @@ export function LineEditor() {
           </div>
           <DialogFooter className="mt-2">
             <Button variant="outline" onClick={() => setBulkOpen(false)}>Cancelar</Button>
-            <Button onClick={applyBulkAssign} disabled={!bulkRamalRef}>
+            <Button onClick={applyBulkAssign} disabled={bulkRamalRefs.size === 0}>
               {bulkMode === "remove" ? "Quitar" : "Asignar"}
+              {bulkRamalRefs.size > 1 ? ` a ${bulkRamalRefs.size} ramales` : ""}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -4816,6 +4851,11 @@ export function LineEditor() {
                     className={`flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-xs transition-colors ${sel?.checked ? "bg-primary/10" : "hover:bg-muted/60"}`}
                     onClick={(e) => {
                       // Toda la fila tilda/destilda (salvo el selector de pasada).
+                      // La lista de pasadas se abre fuera de la fila, pero en
+                      // React el clic igual llega hasta acá: si el clic no fue
+                      // dentro de la fila, no se toca (antes elegir "Ambas"
+                      // destildaba el ramal).
+                      if (!e.currentTarget.contains(e.target as Node)) return
                       if ((e.target as HTMLElement).closest('[role="checkbox"],[data-slot="dropdown-menu-trigger"],button')) return
                       toggleStopAssign(ramalRef, !(sel?.checked ?? false))
                     }}

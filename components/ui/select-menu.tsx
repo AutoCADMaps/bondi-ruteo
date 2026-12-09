@@ -5,7 +5,7 @@
 // estilizar. Está hecho sobre el menú desplegable de Radix, así que funciona
 // dentro de los diálogos, se maneja con el teclado y la lista se desplaza si
 // es larga.
-import type { ReactNode } from "react"
+import { useEffect, useId, useState, type ReactNode } from "react"
 import { Check, ChevronDown } from "lucide-react"
 
 import {
@@ -44,8 +44,30 @@ export function SelectMenu({
   size?: "sm" | "md"
 }) {
   const current = options.find((o) => o.value === value)
+  const [open, setOpen] = useState(false)
+  const menuId = useId()
+
+  // Al abrir, la lista arranca mostrando la opción elegida (centrada y con el
+  // foco, así las flechas siguen desde ahí) en vez de volver al principio.
+  useEffect(() => {
+    if (!open) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const menu = document.querySelector<HTMLElement>(`[data-select-menu="${CSS.escape(menuId)}"]`)
+        const item = menu?.querySelector<HTMLElement>('[data-selected="true"]')
+        if (!menu || !item) return
+        // offsetTop (no getBoundingClientRect): el menú abre con una animación
+        // de zoom y las medidas en pantalla salen achicadas mientras dura.
+        // El menú es "relative", así que offsetTop se mide desde su borde.
+        menu.scrollTop = item.offsetTop - (menu.clientHeight - item.offsetHeight) / 2
+        item.focus({ preventScroll: true })
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open, menuId])
+
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild disabled={disabled}>
         <button
           id={id}
@@ -64,7 +86,8 @@ export function SelectMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className={cn("sidebar-scroll max-h-72 min-w-[var(--radix-dropdown-menu-trigger-width)] rounded-xl p-1", contentClassName)}
+        data-select-menu={menuId}
+        className={cn("sidebar-scroll relative max-h-72 min-w-[var(--radix-dropdown-menu-trigger-width)] rounded-xl p-1", contentClassName)}
       >
         {options.map((o) => {
           const selected = o.value === value
@@ -72,6 +95,7 @@ export function SelectMenu({
             <DropdownMenuItem
               key={o.value}
               disabled={o.disabled}
+              data-selected={selected ? "true" : undefined}
               onSelect={() => onChange(o.value)}
               className={cn(
                 "rounded-lg pr-7",

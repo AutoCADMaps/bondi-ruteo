@@ -1,0 +1,53 @@
+{
+  "_readme": "Grupos de ramales que en la realidad son UN SOLO recorrido continuo, pero están cargados como ramales separados porque el cartel/código del colectivo cambia a mitad de camino (el chofer cambia el cartel en un punto fijo, sin que el recorrido físico se corte). Cada entrada es un array de relationId (los mismos que usa public/variants/<ref>.json.gz) que se muestran juntos: al seleccionar uno, el otro se dibuja atenuado en vez de no dibujarse. Verificado a mano comparando el punto final de uno contra el inicial del otro (tienen que coincidir en el mapa, no solo en el nombre).",
+  "groups": [
+    {
+      "note": "Línea 440, un solo ramal (confirmado por la persona): ida = Código 12 (440-12., Universidad General Sarmiento -> x La Pinta -> Estación General Lemos); vuelta = Código 91 (440-91, Estación General Lemos -> x La Pinta -> Marcos Sastre y Pichincha) + Código 03 (440-03, Marcos Sastre y Pichincha -> x La Pinta -> Universidad General Sarmiento); el cartel cambia en Marcos Sastre y Pichincha.",
+      "relationIds": [
+        "440-91",
+        "440-03",
+        "440-12"
+      ]
+    },
+    {
+      "note": "Línea 440, un solo ramal (confirmado por la persona): ida = Código 48 (440-48, San Miguel -> x Gaspar Campos -> San Ignacio y Ruta 197) + Código 79 (440-79, San Ignacio y Ruta 197 -> San Miguel -> Santa Brígida); vuelta = Código 79 (440-792, Santa Brígida -> Parque Jardín -> San Miguel) + Código 52 (440-52, San Miguel -> Los Polvorines -> José C. Paz -> San Miguel).",
+      "relationIds": [
+        "440-48",
+        "440-79",
+        "440-792",
+        "440-52"
+      ]
+    }
+  ],
+  "sameRamal": [
+    {
+      "note": "Línea 203: el ramal que pasa por el Hospital Houssay (xH) es el MISMO ramal que el normal, con un desvío chico. Se clasifican como uno solo; el id del primero es el que queda como nombre del grupo.",
+      "relationIds": [
+        "203C",
+        "203CxH"
+      ]
+    },
+    {
+      "note": "Línea 203 (ver nota de 203C).",
+      "relationIds": [
+        "203F",
+        "203FxH"
+      ]
+    },
+    {
+      "note": "Línea 203 (ver nota de 203C).",
+      "relationIds": [
+        "203H",
+        "203HxH"
+      ]
+    },
+    {
+      "note": "Línea 203 (ver nota de 203C).",
+      "relationIds": [
+        "203I",
+        "203IxH"
+      ]
+    }
+  ],
+  "_sameRamalReadme": "sameRamal: ramales distintos en el mapa pero que para decidir en qué ramal está un colectivo en vivo (y para el esquema) cuentan como UNO SOLO. A diferencia de groups, no hace que se dibujen juntos al seleccionar uno."
+}

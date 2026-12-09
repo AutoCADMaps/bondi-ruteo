@@ -1,37 +1,47 @@
 import { NextResponse } from "next/server"
+import { axisList, buildLineMindMap } from "@/lib/site/mind-map-source"
 
-// Vista previa del orden del mapa esquemático. El esquema lo arma el sitio
-// (lib/mind-map.ts), así que se le pregunta al sitio corriendo con `npm run dev`
-// (ruta /api/mindmap-preview, solo de desarrollo). Se prueba SITE_DEV_URL si
-// está definida y si no los puertos 3000 y 3001, salteando el de Ruteo.
+// Vista previa del mapa esquemático con un orden de filas y de columnas todavía
+// sin publicar. Lo arma Ruteo solo, con el código del sitio copiado en lib/site
+// (scripts/sync-site-mindmap.mjs) y los recorridos y paradas ya publicados en
+// public/ del sitio. No hace falta tener el sitio prendido.
+//
+// POST { ref, order: string[] | null, lanes: string[] | null, axes: MindMapAxis[] | null }
+//   -> { found, view, rows, autoKeys, conflicts, lanes, autoLanes }
+//   view: los datos que dibuja el esquema (los mismos que /api/mindmap del sitio)
+//   rows: filas en el orden final (con los dos órdenes a mano aplicados)
+//   autoKeys: filas con el orden de columnas pedido pero sin orden de filas a
+//     mano (para saber qué se movió a mano)
+//   lanes: columnas finales, de izquierda a derecha; autoLanes: las automáticas
+const stringList = (v: unknown): string[] | null =>
+  Array.isArray(v) ? v.filter((k): k is string => typeof k === "string") : null
+
 export async function POST(request: Request) {
-  const body = await request.text()
-  const ownPort = new URL(request.url).port
-  const candidates = [
-    process.env.SITE_DEV_URL,
-    ...["3000", "3001"].filter((p) => p !== ownPort).map((p) => `http://localhost:${p}`),
-  ].filter((u): u is string => !!u)
+  const body = await request.json().catch(() => null)
+  const ref = typeof body?.ref === "string" ? body.ref.trim() : ""
+  if (!ref) return NextResponse.json({ error: "Falta ref" }, { status: 400 })
+  const order = stringList(body.order)
+  const lanes = stringList(body.lanes)
+  const axes = axisList(body.axes)
 
-  for (const base of candidates) {
-    try {
-      const res = await fetch(`${base.replace(/\/$/, "")}/api/mindmap-preview`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-        signal: AbortSignal.timeout(20000),
-      })
-      if (!res.ok) continue
-      const data = await res.json().catch(() => null)
-      if (data && Array.isArray(data.rows)) return NextResponse.json(data)
-    } catch {
-      // probar el siguiente
-    }
+  const fullAuto = buildLineMindMap(ref, null)
+  if (!fullAuto) {
+    return NextResponse.json({ found: false, view: null, rows: [], autoKeys: [], conflicts: [], lanes: [], autoLanes: [] })
   }
-  return NextResponse.json(
-    {
-      error:
-        "Para ordenar el esquema tiene que estar prendido también el sitio (la carpeta Página web 2, con npm run dev), porque el esquema lo arma el sitio. Ahora solo está prendido Ruteo. Prendé el sitio y tocá Ocultar y Editar de nuevo.",
-    },
-    { status: 503 },
-  )
+  const lanesOnly = (lanes && lanes.length > 0) || axes ? buildLineMindMap(ref, { order: null, lanes, axes }) ?? fullAuto : fullAuto
+  const result = order && order.length > 0 ? buildLineMindMap(ref, { order, lanes, axes }) ?? lanesOnly : lanesOnly
+  const laneRef = new Map(result.lanes.map((l) => [l.lane, l.ramalRef]))
+  // Columnas en el orden en que se dibujan (con principales, agrupadas).
+  const byLane = <T extends { lane: number; col?: number }>(ls: T[]) => [...ls].sort((a, b) => (a.col ?? a.lane) - (b.col ?? b.lane))
+  return NextResponse.json({
+    found: true,
+    view: { found: true, nodes: result.nodes, edges: result.edges, lanes: result.lanes },
+    rows: [...result.nodes]
+      .sort((a, b) => a.layer - b.layer)
+      .map((n) => ({ key: n.key, name: n.name, ramales: n.lanes.map((l) => laneRef.get(l) ?? "") })),
+    autoKeys: [...lanesOnly.nodes].sort((a, b) => a.layer - b.layer).map((n) => n.key),
+    conflicts: result.manualConflicts ?? [],
+    lanes: byLane(result.lanes).map((l) => ({ ramalRef: l.ramalRef, name: l.name, color: l.color, side: l.side, axis: l.axis })),
+    autoLanes: byLane(fullAuto.lanes).map((l) => l.ramalRef),
+  })
 }

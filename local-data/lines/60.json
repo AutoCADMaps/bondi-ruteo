@@ -7,8 +7,12 @@
    "color": "#ff0000",
    "points": [
     {
-     "lat": -34.656389138337765,
-     "lon": -58.37876765908768
+     "lat": -34.65639921602449,
+     "lon": -58.3789667287587
+    },
+    {
+     "lat": -34.6563951,
+     "lon": -58.3788857
     },
     {
      "lat": -34.6563871,
@@ -4858,7 +4862,7 @@
    "visible": false,
    "folderId": "CEYrs7CEodFuG9Pe4ZGM",
    "createdAt": 1791050791522,
-   "updatedAt": 1794352703748,
+   "updatedAt": 1796569388862,
    "ramalRef": "60A",
    "id": "ca2a374d-18d1-4cbc-9e95-10d04905974b",
    "order": 0
@@ -68793,8 +68797,12 @@
    "color": "#ff0000",
    "points": [
     {
-     "lat": -34.6563871,
-     "lon": -58.3787273
+     "lat": -34.65639921602449,
+     "lon": -58.3789667287587
+    },
+    {
+     "lat": -34.6563951,
+     "lon": -58.3788857
     },
     {
      "lat": -34.6563871,
@@ -74832,7 +74840,7 @@
    "visible": false,
    "folderId": "CEYrs7CEodFuG9Pe4ZGM",
    "createdAt": 1791574729702,
-   "updatedAt": 1793473521840,
+   "updatedAt": 1796569388257,
    "id": "cf0cadac-8365-4ef3-b308-dea1216df384",
    "ramalRef": "60B",
    "order": 2

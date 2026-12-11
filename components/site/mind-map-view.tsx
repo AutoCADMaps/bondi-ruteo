@@ -15,7 +15,8 @@ interface MindMapNode {
   layer: number
   lane: number
   lanes: number[]
-  icon?: string
+  // Símbolos de la parada (uno o varios), a la izquierda del nombre.
+  icons?: string[]
   // Otras líneas con las que se puede combinar en esta parada.
   combos?: { r: string; c: string }[]
   metrobus?: boolean
@@ -73,9 +74,15 @@ const METRO_BAND_W = 12
 // parada tiene símbolo, el logo lo reemplaza).
 const METRO_LOGO_W = 22
 const METRO_LOGO_H = 17
-// Lo que ocupa a la izquierda del nombre el logo del Metrobús o el símbolo.
-const leadWidth = (n: { icon?: string; metrobus?: boolean }) =>
-  n.metrobus ? METRO_LOGO_W + ICON_GAP : n.icon ? ICON_SIZE + ICON_GAP : 0
+// Separación entre símbolos cuando una parada tiene varios.
+const ICON_SPACING = 3
+// Lo que ocupa a la izquierda del nombre el logo del Metrobús o los símbolos
+// (uno al lado del otro).
+const leadWidth = (n: { icons?: string[]; metrobus?: boolean }) => {
+  if (n.metrobus) return METRO_LOGO_W + ICON_GAP
+  const k = n.icons?.length ?? 0
+  return k > 0 ? k * ICON_SIZE + (k - 1) * ICON_SPACING + ICON_GAP : 0
+}
 
 // Grosor del trazado según cuántos ramales comparten el tramo: el más fino es
 // el de un solo ramal y el más grueso, el del tramo más compartido de la línea.
@@ -638,9 +645,20 @@ export function MindMapView({
                   >
                     <title>Metrobús</title>
                   </image>
-                ) : n.icon ? (
-                  <MindMapIcon iconKey={n.icon} size={ICON_SIZE} x={PAD_X} y={cy - ICON_SIZE / 2} color="var(--primary, #bf00ff)" strokeWidth={2} />
-                ) : null}
+                ) : (
+                  // Uno o varios símbolos, uno al lado del otro.
+                  (n.icons ?? []).map((k, i) => (
+                    <MindMapIcon
+                      key={k}
+                      iconKey={k}
+                      size={ICON_SIZE}
+                      x={PAD_X + i * (ICON_SIZE + ICON_SPACING)}
+                      y={cy - ICON_SIZE / 2}
+                      color="var(--primary, #bf00ff)"
+                      strokeWidth={2}
+                    />
+                  ))
+                )}
                 <text x={textX} y={cy} dy="0.32em" fontSize={11} fontWeight={isEnd ? 700 : 400} fill="var(--sidebar-foreground, #eee)">
                   <title>{n.name}</title>
                   {lines.map((line, i) => (

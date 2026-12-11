@@ -24,11 +24,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (typeof body.name === "string") update.name = body.name
   if (isValidLines(body.lines)) update.lines = body.lines
   if (typeof body.note === "string") update.note = body.note
+  if (typeof body.description === "string") update.description = body.description.trim().slice(0, 300)
   if (typeof body.mindMap === "boolean") update.mindMap = body.mindMap
   if (typeof body.metrobus === "boolean") update.metrobus = body.metrobus
   if (typeof body.mindMapName === "string") update.mindMapName = body.mindMapName.trim().slice(0, 80)
   if (Array.isArray(body.mindMapLines)) update.mindMapLines = body.mindMapLines.filter((r: unknown) => typeof r === "string" && r.trim() !== "").slice(0, 60)
   if (typeof body.mindMapIcon === "string") update.mindMapIcon = isMindMapIconKey(body.mindMapIcon) ? body.mindMapIcon : ""
+  if (Array.isArray(body.mindMapIcons)) {
+    // Varios símbolos: solo claves válidas, sin repetir; el primero también va
+    // en mindMapIcon.
+    const icons = [...new Set((body.mindMapIcons as unknown[]).filter(isMindMapIconKey))].slice(0, 6)
+    update.mindMapIcons = icons
+    update.mindMapIcon = icons[0] ?? ""
+  }
   if (typeof body.status === "string" && VALID_STATUSES.includes(body.status as StopStatus)) update.status = body.status
 
   const updated = updateStop(id, update)

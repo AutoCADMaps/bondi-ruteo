@@ -10,15 +10,15 @@
 // Todo esto es lógica pura (sin fs, sin red): el caller (la API route) es
 // quien lee los archivos estáticos publicados (public/variants,
 // public/stops) y le pasa acá los datos ya armados.
-import { detectMindMapIcon, resolveMindMapIcon } from "./mind-map-icons"
+import { detectMindMapIcon, isMindMapIconKey } from "./mind-map-icons"
 
 export interface MindMapStopInput {
   lat: number
   lng: number
   name: string
-  // Símbolo elegido a mano en Ruteo (clave de lib/mind-map-icons.ts). Si no
-  // hay, el símbolo sale del comienzo del nombre.
-  icon?: string
+  // Símbolos elegidos a mano en Ruteo (claves de lib/mind-map-icons.ts), uno
+  // o varios. Si no hay, el símbolo sale del comienzo del nombre.
+  icons?: string[]
   // Nombre real de la parada, cuando "name" es un nombre alternativo puesto a
   // mano para el mapa mental (el símbolo automático mira los dos).
   rawName?: string
@@ -69,8 +69,9 @@ export interface MindMapNode {
   lanes: number[]
   // Carril horizontal donde se dibuja el punto (el más "tronco" de "lanes").
   lane: number
-  // Símbolo de la parada (clave de lib/mind-map-icons.ts), si le corresponde uno.
-  icon?: string
+  // Símbolos de la parada (claves de lib/mind-map-icons.ts), si le corresponde
+  // alguno: los elegidos a mano (pueden ser varios) o el automático del nombre.
+  icons?: string[]
   // Otras líneas con las que se puede combinar acá (sin la línea del esquema).
   combos?: MindMapCombo[]
   // Alguna de las paradas fundidas en este nodo es del Metrobús.
@@ -136,7 +137,7 @@ interface Instance {
   key: string // nombre normalizado
   lat: number
   lng: number
-  manualIcon?: string
+  manualIcons?: string[]
   rawName?: string
   combos?: MindMapCombo[]
   metrobus?: boolean
@@ -187,7 +188,7 @@ export function buildMindMap(ramales: MindMapRamalInput[], currentRef?: string, 
       const name = s.name.trim() || "(sin nombre)"
       instances.push({
         ramalIdx, posInRamal, name, key: normalizeName(name),
-        lat: s.lat, lng: s.lng, manualIcon: s.icon, rawName: s.rawName, combos: s.combos, metrobus: s.metrobus, metroToNext: s.metroToNext,
+        lat: s.lat, lng: s.lng, manualIcons: s.icons, rawName: s.rawName, combos: s.combos, metrobus: s.metrobus, metroToNext: s.metroToNext,
         clusterId: "", stableCluster: "", nodeId: "",
       })
     })
@@ -322,6 +323,8 @@ export function buildMindMap(ramales: MindMapRamalInput[], currentRef?: string, 
   // 5) Nodos: uno por nodeId, con el nombre/posición del primero que
   // aparece y la lista de carriles que pasan por él.
   const nodesById = new Map<string, MindMapNode>()
+  // Nodos con algún símbolo elegido a mano (ganan sobre el automático).
+  const manualIconNodes = new Set<string>()
   for (const inst of instances) {
     let node = nodesById.get(inst.nodeId)
     if (!node) {
@@ -334,8 +337,16 @@ export function buildMindMap(ramales: MindMapRamalInput[], currentRef?: string, 
     if (inst.metrobus) node.metrobus = true
     // Símbolo: el elegido a mano gana sobre el del nombre; si varias paradas
     // se funden en un nodo, alcanza con que una lo tenga.
-    const icon = resolveMindMapIcon(inst.manualIcon, inst.name) ?? (inst.rawName ? detectMindMapIcon(inst.rawName) : null)
-    if (icon && (!node.icon || inst.manualIcon)) node.icon = icon
+    // Con varios símbolos elegidos a mano van todos (y si se funden paradas con
+    // símbolos a mano distintos, la unión).
+    const manual = (inst.manualIcons ?? []).filter(isMindMapIconKey)
+    if (manual.length > 0) {
+      if (!manualIconNodes.has(node.id)) { node.icons = []; manualIconNodes.add(node.id) }
+      for (const k of manual) if (!node.icons!.includes(k)) node.icons!.push(k)
+    } else if (!manualIconNodes.has(node.id) && !node.icons) {
+      const auto = detectMindMapIcon(inst.name) ?? (inst.rawName ? detectMindMapIcon(inst.rawName) : null)
+      if (auto) node.icons = [auto]
+    }
     // Combinaciones: la unión de las de todas las paradas que se funden acá.
     for (const c of inst.combos ?? []) {
       if (sameRef(c.r)) continue

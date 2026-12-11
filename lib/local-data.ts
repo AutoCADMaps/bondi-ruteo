@@ -56,10 +56,16 @@ export interface Stop {
   lines: StopLineRef[]
   status?: StopStatus
   note?: string
+  // Descripción pública (aclaraciones que se ven en la página, ej. "Solo de
+  // lunes a viernes"). A diferencia de "note", sale publicada.
+  description?: string
   mindMap?: boolean
   // Símbolo elegido a mano para el mapa mental (clave de lib/mind-map-icons.ts).
   // Vacío = el sitio lo decide por el comienzo del nombre de la parada.
   mindMapIcon?: string
+  // Símbolos elegidos a mano (uno o varios, en orden). Si está, manda sobre
+  // mindMapIcon (que queda con el primero, por compatibilidad).
+  mindMapIcons?: string[]
   // Nombre que se muestra en el mapa mental en lugar del nombre real de la
   // parada (ej. "Belgrano y España" -> "Avellaneda"). Vacío = el mismo nombre.
   mindMapName?: string

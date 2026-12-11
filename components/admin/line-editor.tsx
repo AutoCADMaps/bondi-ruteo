@@ -208,11 +208,16 @@ interface Stop {
   // Nota temporal a mano (ej. "para acá la 218", "falta mapear la X") —
   // no tiene efecto en la app pública, es solo recordatorio para el editor.
   note?: string
+  // Descripción pública: aclaraciones que SÍ se ven en la página (en el
+  // cartel de la parada y en la lista de paradas del ramal).
+  description?: string
   // Marca la parada para el mapa mental (categoría reservada; se usa más adelante).
   mindMap?: boolean
   // Símbolo elegido a mano para el mapa mental (ver lib/mind-map-icons.ts).
   // Vacío = automático, según el comienzo del nombre.
   mindMapIcon?: string
+  // Varios símbolos elegidos a mano, en orden (manda sobre mindMapIcon).
+  mindMapIcons?: string[]
   // Nombre alternativo para el mapa mental (vacío = el nombre real).
   mindMapName?: string
   // Líneas (ref) en cuyo mapa mental aparece la parada cuando la comparten
@@ -220,6 +225,13 @@ interface Stop {
   mindMapLines?: string[]
   // Parada del sistema Metrobús (carril exclusivo).
   metrobus?: boolean
+}
+
+// Símbolos elegidos a mano de una parada: la lista nueva o, si es de antes,
+// el único que tenía.
+function stopIcons(stop: { mindMapIcon?: string; mindMapIcons?: string[] }): string[] {
+  if (Array.isArray(stop.mindMapIcons) && stop.mindMapIcons.length > 0) return stop.mindMapIcons
+  return stop.mindMapIcon ? [stop.mindMapIcon] : []
 }
 
 // Texto negro o blanco, el que mejor se lee sobre el color de fondo dado
@@ -1036,8 +1048,9 @@ export function LineEditor() {
   const [stopNameDraft, setStopNameDraft] = useState("")
 
   const [stopNoteDraft, setStopNoteDraft] = useState("")
+  const [stopDescriptionDraft, setStopDescriptionDraft] = useState("")
   const [stopMindMapDraft, setStopMindMapDraft] = useState(false)
-  const [stopMindMapIconDraft, setStopMindMapIconDraft] = useState("")
+  const [stopMindMapIconsDraft, setStopMindMapIconsDraft] = useState<string[]>([])
   const [stopMetrobusDraft, setStopMetrobusDraft] = useState(false)
   const [stopMindMapNameDraft, setStopMindMapNameDraft] = useState("")
   const [stopMindMapLinesDraft, setStopMindMapLinesDraft] = useState<string[]>([])
@@ -1051,9 +1064,17 @@ export function LineEditor() {
   const [bulkRamalRefs, setBulkRamalRefs] = useState<Set<string>>(new Set())
   const [bulkFilter, setBulkFilter] = useState("")
   const [bulkMode, setBulkMode] = useState<"assign" | "remove">("assign")
+  // Ventana de "Duplicar": línea a copiar, si se copian sus paradas y el
+  // código de ramal de la copia.
+  const [dupLine, setDupLine] = useState<CustomLine | null>(null)
+  const [dupKeepStops, setDupKeepStops] = useState(true)
+  const [dupRamalRef, setDupRamalRef] = useState("")
+  const [dupError, setDupError] = useState<string | null>(null)
   const [bulkChoice, setBulkChoice] = useState<"auto" | "first" | "second" | "both">("auto")
-  // Asignar también las paradas que no pasan cerca del trazado (a mano).
-  const [bulkForce, setBulkForce] = useState(false)
+  // Asignar también las paradas que el cálculo no ve cerca del trazado (van al
+  // punto más cercano). Tildado por defecto: si se seleccionaron a mano es
+  // porque van en esos ramales.
+  const [bulkForce, setBulkForce] = useState(true)
   const [bulkSummary, setBulkSummary] = useState<string | null>(null)
   // ids de paradas con foto (se leen de la carpeta public/paradas, no de Firebase)
   const [stopImages, setStopImages] = useState<Set<string>>(new Set())
@@ -2017,6 +2038,8 @@ export function LineEditor() {
     const updates = new Map<string, Stop>()
     // Paradas omitidas por ramal (no pasan cerca de su trazado).
     const skippedBy = new Map<string, number>()
+    // Asignaciones al punto más cercano (paradas que el cálculo no veía cerca).
+    let forced = 0
     for (const ramal of ramales) {
       const ref = (ramal.ramalRef ?? "").trim()
       for (const original of stops) {
@@ -2032,6 +2055,7 @@ export function LineEditor() {
         if (passages.length === 0) {
           const np = bulkForce ? nearestPoint(st, ramal) : null
           if (np === null) { skippedBy.set(ref, (skippedBy.get(ref) ?? 0) + 1); continue }
+          forced++
           passages = [np]
         }
         const rest = st.lines.filter((l) => l.ramalRef !== ref)
@@ -2053,6 +2077,7 @@ export function LineEditor() {
     setBulkSummary(
       `${bulkMode === "remove" ? "Quitado" : "Asignado"} ${ramales.length === 1 ? "1 ramal" : `${ramales.length} ramales`} ` +
         `${bulkMode === "remove" ? "de" : "a"} ${updates.size} parada${updates.size === 1 ? "" : "s"}` +
+        (forced > 0 ? `; ${forced} asignación${forced === 1 ? "" : "es"} al punto más cercano (no pasaban cerca)` : "") +
         (skipped.length > 0 ? `; omitidas por no pasar cerca: ${skipped.join(", ")}` : "") +
         ". Falta sincronizar."
     )
@@ -2072,6 +2097,26 @@ export function LineEditor() {
     ramal.points.forEach((p, i) => {
       if (haversineKm(stop.lat, stop.lng, p.lat, p.lon) <= THRESHOLD_KM) hits.push(i)
     })
+    // También cuenta la cercanía al TRAMO entre dos puntos, no solo a los
+    // puntos: en una calle recta con puntos separados, una parada en el medio
+    // quedaba a más de 40 m de cualquier punto aunque estuviera sobre la línea.
+    // En ese caso cuenta el punto del tramo más cercano a la parada.
+    const kmPerDegLat = 111.32
+    const kmPerDegLng = 111.32 * Math.cos((stop.lat * Math.PI) / 180)
+    for (let i = 0; i < ramal.points.length - 1; i++) {
+      const a = ramal.points[i]
+      const b = ramal.points[i + 1]
+      const ax = (a.lon - stop.lng) * kmPerDegLng, ay = (a.lat - stop.lat) * kmPerDegLat
+      const bx = (b.lon - stop.lng) * kmPerDegLng, by = (b.lat - stop.lat) * kmPerDegLat
+      const dx = bx - ax, dy = by - ay
+      const len2 = dx * dx + dy * dy
+      if (len2 === 0) continue
+      const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2))
+      if (Math.hypot(ax + t * dx, ay + t * dy) > THRESHOLD_KM) continue
+      const closer = haversineKm(stop.lat, stop.lng, a.lat, a.lon) <= haversineKm(stop.lat, stop.lng, b.lat, b.lon) ? i : i + 1
+      if (!hits.includes(closer)) hits.push(closer)
+    }
+    hits.sort((x, y) => x - y)
     if (hits.length === 0) return []
     const groups: number[][] = [[hits[0]]]
     for (let i = 1; i < hits.length; i++) {
@@ -2126,8 +2171,9 @@ export function LineEditor() {
     setSelectedStop(stop)
     setStopNameDraft(stop.name)
     setStopNoteDraft(stop.note ?? "")
+    setStopDescriptionDraft(stop.description ?? "")
     setStopMindMapDraft(!!stop.mindMap)
-    setStopMindMapIconDraft(stop.mindMapIcon ?? "")
+    setStopMindMapIconsDraft(stopIcons(stop))
     setStopMetrobusDraft(!!stop.metrobus)
     setStopMindMapNameDraft(stop.mindMapName ?? "")
     setStopMindMapLinesDraft(stop.mindMapLines ?? [])
@@ -2228,8 +2274,10 @@ export function LineEditor() {
       name: stopNameDraft.trim(),
       lines: newLines,
       note: stopNoteDraft,
+      description: stopDescriptionDraft.trim(),
       mindMap: stopMindMapDraft,
-      mindMapIcon: stopMindMapDraft ? stopMindMapIconDraft : "",
+      mindMapIcon: stopMindMapDraft ? stopMindMapIconsDraft[0] ?? "" : "",
+      mindMapIcons: stopMindMapDraft ? stopMindMapIconsDraft : [],
       metrobus: stopMetrobusDraft,
       mindMapName: stopMindMapDraft ? stopMindMapNameDraft.trim() : "",
       mindMapLines,
@@ -2350,11 +2398,11 @@ export function LineEditor() {
             // pendiente (con el id nuevo) para que el próximo sync la
             // termine de actualizar, en vez de darla por hecha.
             let assignOk = true
-            if (stop.lines.length > 0 || stop.note || stop.status || stop.mindMap || stop.metrobus) {
+            if (stop.lines.length > 0 || stop.note || stop.description || stop.status || stop.mindMap || stop.metrobus) {
               const assignRes = await fetch(`/api/admin/stops/${data.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ lines: stop.lines, note: stop.note ?? "", status: stop.status ?? "confirmed", mindMap: stop.mindMap ?? false, mindMapIcon: stop.mindMapIcon ?? "", mindMapName: stop.mindMapName ?? "", mindMapLines: stop.mindMapLines ?? [], metrobus: stop.metrobus ?? false }),
+                body: JSON.stringify({ lines: stop.lines, note: stop.note ?? "", description: stop.description ?? "", status: stop.status ?? "confirmed", mindMap: stop.mindMap ?? false, mindMapIcon: stop.mindMapIcon ?? "", mindMapIcons: stopIcons(stop), mindMapName: stop.mindMapName ?? "", mindMapLines: stop.mindMapLines ?? [], metrobus: stop.metrobus ?? false }),
               }).catch(() => null)
               assignOk = assignRes?.ok ?? false
             }
@@ -2374,9 +2422,11 @@ export function LineEditor() {
               name: stop.name,
               lines: stop.lines,
               note: stop.note ?? "",
+              description: stop.description ?? "",
               status: stop.status ?? "confirmed",
               mindMap: stop.mindMap ?? false,
               mindMapIcon: stop.mindMapIcon ?? "",
+              mindMapIcons: stopIcons(stop),
               metrobus: stop.metrobus ?? false,
               mindMapName: stop.mindMapName ?? "",
               mindMapLines: stop.mindMapLines ?? [],
@@ -4016,43 +4066,66 @@ export function LineEditor() {
     }
   }
 
-  // Crea una copia independiente de la línea (mismo trazado y color) y la
+  // "Duplicar" abre una ventana para elegir: copiar también las paradas
+  // asignadas al ramal, o solo el trayecto limpio.
+  function duplicateLine(line: CustomLine) {
+    const orig = (line.ramalRef ?? "").trim()
+    // Código propuesto para la copia: el del original con "-copia" (sin repetir
+    // uno que ya exista).
+    const taken = new Set(lines.map((l) => (l.ramalRef ?? "").trim()))
+    let suggestion = orig ? `${orig}-copia` : ""
+    for (let n = 2; suggestion && taken.has(suggestion); n++) suggestion = `${orig}-copia${n}`
+    setDupLine(line)
+    setDupRamalRef(suggestion)
+    setDupKeepStops(orig !== "" && stops.some((st) => st.lines.some((l) => l.ramalRef.trim() === orig)))
+    setDupError(null)
+  }
 
-  // deja abierta lista para editar, sin tocar el original.
-
-  async function duplicateLine(line: CustomLine) {
-
+  // Crea una copia independiente de la línea (mismo trazado y color) y la deja
+  // abierta lista para editar, sin tocar el original. Con "mantener paradas",
+  // la copia lleva su propio código de ramal y cada parada del original queda
+  // asignada también a la copia, en el mismo punto del trazado (es el mismo
+  // trazado, así que el orden es el mismo). Se guardan con el autoguardado de
+  // paradas.
+  async function confirmDuplicate() {
+    const line = dupLine
+    if (!line) return
+    const orig = (line.ramalRef ?? "").trim()
+    const newRef = dupRamalRef.trim()
+    if (dupKeepStops) {
+      if (!newRef) { setDupError("Poné un código de ramal para la copia"); return }
+      if (lines.some((l) => (l.ramalRef ?? "").trim() === newRef)) { setDupError(`Ya hay un ramal ${newRef}`); return }
+    }
     const body = {
-
       ref: line.ref,
-
       name: line.name ? `${line.name} (copia)` : "copia",
-
       color: line.color,
-
       points: line.points,
-
       folderId: line.folderId ?? null,
-
+      ...(dupKeepStops ? { ramalRef: newRef } : {}),
     }
-
     const res = await fetch("/api/admin/custom-lines", {
-
       method: "POST",
-
       headers: { "Content-Type": "application/json" },
-
       body: JSON.stringify(body),
-
     })
-
-    const data = await res.json()
-
-    if (res.ok) {
-      setLines((prev) => [...prev, data])
-      loadLineIntoEditor({ id: data.id, ...body })
+    const data = await res.json().catch(() => null)
+    if (!res.ok || !data) { setDupError("No se pudo duplicar la línea"); return }
+    if (dupKeepStops && orig) {
+      const copied = new Map<string, Stop>()
+      for (const st of stops) {
+        const own = st.lines.filter((l) => l.ramalRef.trim() === orig)
+        if (own.length === 0) continue
+        copied.set(st.id, { ...st, lines: [...st.lines, ...own.map((l) => ({ ramalRef: newRef, order: l.order }))] })
+      }
+      if (copied.size > 0) {
+        setStops((prev) => prev.map((st) => copied.get(st.id) ?? st))
+        setDirtyStopIds((prev) => new Set([...prev, ...copied.keys()]))
+      }
     }
-
+    setLines((prev) => [...prev, data])
+    loadLineIntoEditor({ id: data.id, ...body })
+    setDupLine(null)
   }
 
 
@@ -4622,7 +4695,19 @@ export function LineEditor() {
           {multiSelectedIds.size > 0 ? (
             <>
               <span className="font-medium">{multiSelectedIds.size} parada{multiSelectedIds.size === 1 ? "" : "s"} seleccionada{multiSelectedIds.size === 1 ? "" : "s"}</span>
-              <Button size="sm" onClick={() => { setBulkSummary(null); setBulkOpen(true) }}>Asignar a ramales…</Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  // Cada vez arranca de cero: sin los ramales ni la búsqueda de la vez anterior.
+                  setBulkSummary(null)
+                  setBulkRamalRefs(new Set())
+                  setBulkFilter("")
+                  setBulkForce(true)
+                  setBulkOpen(true)
+                }}
+              >
+                Asignar a ramales…
+              </Button>
               <Button size="sm" variant="outline" onClick={() => setMultiSelectedIds(new Set())}>Limpiar</Button>
             </>
           ) : (
@@ -4641,6 +4726,53 @@ export function LineEditor() {
       />
       <MindMapDialog open={mindMapOpen} onOpenChange={setMindMapOpen} lineRef={lineFilterRef} />
 
+      <Dialog open={dupLine !== null} onOpenChange={(open) => { if (!open) setDupLine(null) }}>
+        <DialogContent>
+          {dupLine && (() => {
+            const orig = (dupLine.ramalRef ?? "").trim()
+            const stopCount = orig ? stops.filter((st) => st.lines.some((l) => l.ramalRef.trim() === orig)).length : 0
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Duplicar {orig || dupLine.ref}</DialogTitle>
+                  <DialogDescription>
+                    La copia tiene el mismo trazado y color. El original no se toca.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="flex flex-col gap-2 text-xs">
+                  <RadioLabel checked={dupKeepStops} onSelect={() => { if (stopCount > 0) setDupKeepStops(true) }}>
+                    <span className={stopCount === 0 ? "text-muted-foreground" : ""}>
+                      Mantener las paradas asignadas
+                      {stopCount > 0 ? ` (${stopCount})` : orig ? " (no tiene paradas asignadas)" : " (el original no tiene código de ramal)"}
+                    </span>
+                  </RadioLabel>
+                  <RadioLabel checked={!dupKeepStops} onSelect={() => setDupKeepStops(false)}>
+                    Solo el trayecto, limpio (sin paradas ni código de ramal)
+                  </RadioLabel>
+                </div>
+                {dupKeepStops && (
+                  <div className="flex flex-col gap-1">
+                    <p className="text-xs text-muted-foreground">
+                      Código de ramal de la copia (las paradas quedan asignadas a este código; si después lo cambiás en "Editar etiquetas", lo siguen):
+                    </p>
+                    <Input
+                      value={dupRamalRef}
+                      onChange={(e) => { setDupRamalRef(e.target.value); setDupError(null) }}
+                      onKeyDown={(e) => { if (e.key === "Enter") void confirmDuplicate() }}
+                      autoFocus
+                    />
+                  </div>
+                )}
+                {dupError && <p className="text-xs text-destructive">{dupError}</p>}
+                <DialogFooter className="mt-2">
+                  <Button variant="outline" onClick={() => setDupLine(null)}>Cancelar</Button>
+                  <Button onClick={() => void confirmDuplicate()}>Duplicar</Button>
+                </DialogFooter>
+              </>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
       <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
         <DialogContent>
           <DialogHeader>
@@ -4748,6 +4880,14 @@ export function LineEditor() {
             <span className="text-xs text-muted-foreground">{STOP_STATUS_LABELS[stopStatusDraft]}</span>
           </div>
           <textarea
+            placeholder="Descripción pública (aclaraciones que se ven en la página; ej: solo de lunes a viernes, parada sobre la colectora)"
+            className="w-full text-xs border rounded px-2 py-1.5 mt-2 bg-background resize-none"
+            rows={2}
+            maxLength={300}
+            value={stopDescriptionDraft}
+            onChange={(e) => setStopDescriptionDraft(e.target.value)}
+          />
+          <textarea
             placeholder="Nota temporal (ej: acá para la 218, todavía no la mapeé) — solo para vos, no sale en la app pública"
             className="w-full text-xs border rounded px-2 py-1.5 mt-2 bg-background resize-none"
             rows={2}
@@ -4769,8 +4909,8 @@ export function LineEditor() {
           {stopMindMapDraft && (
             <MindMapIconPicker
               stopName={stopNameDraft}
-              value={stopMindMapIconDraft}
-              onChange={setStopMindMapIconDraft}
+              value={stopMindMapIconsDraft}
+              onChange={setStopMindMapIconsDraft}
             />
           )}
           {stopMindMapDraft && (() => {

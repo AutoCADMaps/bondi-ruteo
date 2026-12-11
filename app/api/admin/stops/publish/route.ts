@@ -114,8 +114,8 @@ export async function POST() {
     string,
     {
       lat: number; lng: number; name: string; order: number; img?: string; credit?: string
-      mindMap?: boolean; mindMapIcon?: string; mindMapName?: string; combos?: { r: string; c: string }[]; metrobus?: boolean
-      st?: string; id?: string
+      mindMap?: boolean; mindMapIcon?: string; mindMapIcons?: string[]; mindMapName?: string; combos?: { r: string; c: string }[]; metrobus?: boolean
+      st?: string; id?: string; desc?: string
     }[]
   >()
   for (const stop of allStops) {
@@ -141,9 +141,17 @@ export async function POST() {
         ...(stop.status ? { st: stop.status } : {}),
         // Id de la parada: lo usa el sitio para los reportes de usuarios.
         id: stop.id,
+        // Descripción pública (aclaraciones que se ven en la página).
+        ...(typeof stop.description === "string" && stop.description.trim() ? { desc: stop.description.trim() } : {}),
         // Símbolo elegido a mano para el mapa mental (si no hay, el sitio lo
         // deduce del nombre).
         ...(inMindMap && isMindMapIconKey(stop.mindMapIcon) ? { mindMapIcon: stop.mindMapIcon } : {}),
+        // Varios símbolos elegidos a mano (solo si hay más de uno; con uno
+        // alcanza con mindMapIcon).
+        ...(() => {
+          const icons = inMindMap && Array.isArray(stop.mindMapIcons) ? stop.mindMapIcons.filter(isMindMapIconKey) : []
+          return icons.length > 1 ? { mindMapIcons: icons } : {}
+        })(),
         // Nombre que se muestra en el mapa mental en lugar del real.
         ...(inMindMap && stop.mindMapName && stop.mindMapName.trim() ? { mindMapName: stop.mindMapName.trim() } : {}),
         // Líneas con las que se puede combinar en esta parada.

@@ -7,8 +7,8 @@
    "color": "#ff0000",
    "points": [
     {
-     "lat": -34.65579165652948,
-     "lon": -58.374523026574074
+     "lat": -34.655687106244315,
+     "lon": -58.37456485663584
     },
     {
      "lat": -34.655678,
@@ -73,10 +73,6 @@
     {
      "lat": -34.6501961,
      "lon": -58.3766707
-    },
-    {
-     "lat": -34.6494425575388,
-     "lon": -58.37693498381606
     },
     {
      "lat": -34.6489424,
@@ -1841,7 +1837,7 @@
    "ref": "12",
    "order": 0,
    "visible": false,
-   "updatedAt": 1790721926889
+   "updatedAt": 1796871350712
   },
   {
    "id": "vTbfzwNORXat9oXSGy9t",
@@ -3595,7 +3591,7 @@
    "ref": "12",
    "order": 1,
    "visible": false,
-   "updatedAt": 1790721952009
+   "updatedAt": 1796871350763
   },
   {
    "id": "YGuHQz6zzuHNMvc07aTZ",
@@ -3604,8 +3600,8 @@
    "name": "Puente Pueyrredón → x Centro Metropolitano de Diseño → Palermo",
    "points": [
     {
-     "lat": -34.65579165652948,
-     "lon": -58.374523026574074
+     "lat": -34.655687106244315,
+     "lon": -58.37456485663584
     },
     {
      "lat": -34.655678,
@@ -5533,7 +5529,7 @@
    "ref": "12",
    "order": 2,
    "visible": false,
-   "updatedAt": 1795545612558
+   "updatedAt": 1796871350803
   },
   {
    "id": "wEBbQw1yKx0pyTWJnash",
@@ -7375,7 +7371,7 @@
    "ref": "12",
    "order": 3,
    "visible": false,
-   "updatedAt": 1795545540274
+   "updatedAt": 1796871350838
   }
  ]
 }

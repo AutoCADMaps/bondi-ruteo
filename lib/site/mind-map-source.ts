@@ -19,7 +19,9 @@ interface StopFileRow {
   name?: string
   order: number
   mindMap?: boolean
+  // Símbolo elegido a mano (formato anterior, uno solo) y símbolos (varios).
   mindMapIcon?: string
+  mindMapIcons?: string[]
   mindMapName?: string
   combos?: { r: string; c: string }[]
   // Parada del Metrobús (carril exclusivo): se marca en Ruteo.
@@ -108,7 +110,9 @@ export function buildLineMindMap(ref: string, manual?: MindMapManual | null): Mi
           lat: r.lat, lng: r.lng,
           name: alias || (r.name ?? ""),
           rawName: alias ? r.name ?? "" : undefined,
-          icon: r.mindMapIcon,
+          icons: Array.isArray(r.mindMapIcons) && r.mindMapIcons.length > 0
+            ? r.mindMapIcons
+            : r.mindMapIcon ? [r.mindMapIcon] : undefined,
           combos: r.combos,
           metrobus: r.metrobus === true,
           metroToNext: i < marked.length - 1 ? metroBetween(r, marked[i + 1]) : false,

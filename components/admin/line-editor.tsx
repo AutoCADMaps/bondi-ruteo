@@ -10,7 +10,7 @@ import L from "leaflet"
 
 import "leaflet/dist/leaflet.css"
 
-import { MoreVertical, PanelLeftClose, PanelLeftOpen, Eye, EyeOff, ChevronRight, ChevronDown, FolderPlus, Folder as FolderIcon, LogOut, Undo2, Redo2, Maximize2, Minimize2, UploadCloud, Database, Sun, Moon, MapPin, Trash2, X, Workflow } from "lucide-react"
+import { MoreVertical, PanelLeftClose, PanelLeftOpen, Eye, EyeOff, ChevronRight, ChevronDown, FolderPlus, Folder as FolderIcon, Undo2, Redo2, Maximize2, Minimize2, UploadCloud, Database, Sun, Moon, MapPin, Trash2, X, Workflow, Search } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
@@ -20,11 +20,12 @@ import { Checkbox, CheckboxLabel, RadioLabel } from "@/components/ui/checkbox"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { ReportsPanel } from "@/components/admin/reports-panel"
 import { AlertsPanel } from "@/components/admin/alerts-panel"
-import { StopImageField } from "@/components/admin/stop-image-field"
 import { StopStreetView } from "@/components/admin/stop-street-view"
 import { MindMapIconPicker } from "@/components/admin/mind-map-icon-picker"
 import { LineZonesDialog } from "@/components/admin/line-zones-dialog"
 import { MindMapDialog } from "@/components/admin/mindmap-dialog"
+import { StopSearchPanel } from "@/components/admin/stop-search-panel"
+import { EditableToolbar } from "@/components/admin/editable-toolbar"
 import { CheckToggle } from "@/components/ui/check-toggle"
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -225,6 +226,9 @@ interface Stop {
   mindMapLines?: string[]
   // Parada del sistema Metrobús (carril exclusivo).
   metrobus?: boolean
+  // Dársena (número, letra o texto corto, ej. "12" o "A - B"). Vacío = no es
+  // una dársena. Por ahora queda solo en Ruteo: no se publica en la página.
+  darsena?: string
 }
 
 // Símbolos elegidos a mano de una parada: la lista nueva o, si es de antes,
@@ -852,32 +856,6 @@ export function LineEditor() {
 
   const router = useRouter()
 
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
-
-  const [loggingOut, setLoggingOut] = useState(false)
-
-
-
-  async function handleLogout() {
-
-    setLoggingOut(true)
-
-    try {
-
-      await fetch("/api/admin/logout", { method: "POST" })
-
-      router.push("/")
-
-    } finally {
-
-      setLoggingOut(false)
-
-    }
-
-  }
-
-
-
   const mapContainerRef = useRef<HTMLDivElement>(null)
 
   const mapRef = useRef<L.Map | null>(null)
@@ -1015,6 +993,11 @@ export function LineEditor() {
   const [publishingStops, setPublishingStops] = useState(false)
 
   const [stops, setStops] = useState<Stop[]>([])
+  // Las paradas de la pantalla en el último render (para que el guardado, que
+  // termina después de varios pedidos, sepa si una parada se volvió a tocar
+  // mientras se guardaba).
+  const stopsNowRef = useRef(stops)
+  stopsNowRef.current = stops
 
   const [loadingStops, setLoadingStops] = useState(false)
 
@@ -1025,6 +1008,9 @@ export function LineEditor() {
   // cuando el admin aprieta "Sincronizar paradas", igual que el trazado de
   // una línea no se guarda hasta apretar "Guardar"/"Actualizar".
   const [dirtyStopIds, setDirtyStopIds] = useState<Set<string>>(new Set())
+  // Pendientes del último render (ver syncStopsOnce).
+  const dirtyNowRef = useRef(dirtyStopIds)
+  dirtyNowRef.current = dirtyStopIds
 
   // Paradas que existían en Firestore y se borraron localmente: hay que
   // mandar el DELETE recién al sincronizar, no antes.
@@ -1052,6 +1038,8 @@ export function LineEditor() {
   const [stopMindMapDraft, setStopMindMapDraft] = useState(false)
   const [stopMindMapIconsDraft, setStopMindMapIconsDraft] = useState<string[]>([])
   const [stopMetrobusDraft, setStopMetrobusDraft] = useState(false)
+  const [stopIsDarsenaDraft, setStopIsDarsenaDraft] = useState(false)
+  const [stopDarsenaDraft, setStopDarsenaDraft] = useState("")
   const [stopMindMapNameDraft, setStopMindMapNameDraft] = useState("")
   const [stopMindMapLinesDraft, setStopMindMapLinesDraft] = useState<string[]>([])
   // Selección múltiple de paradas (Shift + click sobre el pin) para asignarlas
@@ -1076,12 +1064,6 @@ export function LineEditor() {
   // porque van en esos ramales.
   const [bulkForce, setBulkForce] = useState(true)
   const [bulkSummary, setBulkSummary] = useState<string | null>(null)
-  // ids de paradas con foto (se leen de la carpeta public/paradas, no de Firebase)
-  const [stopImages, setStopImages] = useState<Set<string>>(new Set())
-  const [stopCredits, setStopCredits] = useState<Record<string, string>>({})
-  useEffect(() => {
-    fetch("/api/admin/stops/images").then((r) => r.json()).then((d) => { setStopImages(new Set(d.ids ?? [])); setStopCredits(d.credits ?? {}) }).catch(() => {})
-  }, [])
 
   const [stopStatusDraft, setStopStatusDraft] = useState<StopStatus>("confirmed")
 
@@ -1100,6 +1082,9 @@ export function LineEditor() {
   // Diálogo de partidos y localidades (por línea entera, no por ramal).
   const [zonesOpen, setZonesOpen] = useState(false)
   const [mindMapOpen, setMindMapOpen] = useState(false)
+  const [stopSearchOpen, setStopSearchOpen] = useState(false)
+  // Aro que marca en el mapa la parada elegida en el buscador.
+  const searchRingRef = useRef<L.CircleMarker | null>(null)
 
   const [quickEditRef, setQuickEditRef] = useState("")
 
@@ -2167,6 +2152,26 @@ export function LineEditor() {
     return best
   }
 
+  // Centra el mapa en una parada del buscador y la marca con un aro. Prende las
+  // paradas si estaban ocultas y se acerca lo suficiente para ver su pin.
+  function focusStopOnMap(id: string) {
+    const map = mapRef.current
+    const stop = stops.find((s) => s.id === id)
+    if (!map || !stop) return
+    setStopsVisible(true)
+    searchRingRef.current?.remove()
+    searchRingRef.current = L.circleMarker([stop.lat, stop.lng], {
+      radius: 20, color: "#22d3ee", weight: 4, fill: false, interactive: false,
+    }).addTo(map)
+    map.setView([stop.lat, stop.lng], Math.max(map.getZoom(), STOP_PIN_MIN_ZOOM))
+  }
+
+  function closeStopSearch() {
+    setStopSearchOpen(false)
+    searchRingRef.current?.remove()
+    searchRingRef.current = null
+  }
+
   function openStopDialog(stop: Stop) {
     setSelectedStop(stop)
     setStopNameDraft(stop.name)
@@ -2175,6 +2180,8 @@ export function LineEditor() {
     setStopMindMapDraft(!!stop.mindMap)
     setStopMindMapIconsDraft(stopIcons(stop))
     setStopMetrobusDraft(!!stop.metrobus)
+    setStopIsDarsenaDraft(!!stop.darsena)
+    setStopDarsenaDraft(stop.darsena ?? "")
     setStopMindMapNameDraft(stop.mindMapName ?? "")
     setStopMindMapLinesDraft(stop.mindMapLines ?? [])
     setStopStatusDraft(stop.status ?? "confirmed")
@@ -2279,6 +2286,7 @@ export function LineEditor() {
       mindMapIcon: stopMindMapDraft ? stopMindMapIconsDraft[0] ?? "" : "",
       mindMapIcons: stopMindMapDraft ? stopMindMapIconsDraft : [],
       metrobus: stopMetrobusDraft,
+      darsena: stopIsDarsenaDraft ? stopDarsenaDraft.trim() : "",
       mindMapName: stopMindMapDraft ? stopMindMapNameDraft.trim() : "",
       mindMapLines,
       status: stopStatusDraft,
@@ -2327,6 +2335,15 @@ export function LineEditor() {
   }
 
   const stopsPendingCount = dirtyStopIds.size + pendingDeleteStopIds.size
+  // Aviso de paradas sin guardar: solo si quedan pendientes más de unos
+  // segundos (un cambio normal se guarda en ~1 s y no tiene que parpadear).
+  const [showPendingStops, setShowPendingStops] = useState(false)
+  const hasPendingStops = stopsPendingCount > 0
+  useEffect(() => {
+    if (!hasPendingStops) { setShowPendingStops(false); return }
+    const t = setTimeout(() => setShowPendingStops(true), 4000)
+    return () => clearTimeout(t)
+  }, [hasPendingStops])
 
   // Como las paradas ya no se guardan solas en cada acción, avisamos antes
   // de cerrar/recargar la pestaña si queda algo sin sincronizar — perder
@@ -2346,8 +2363,24 @@ export function LineEditor() {
   // paradas movidas/reasignadas (PATCH) y paradas borradas (DELETE). Antes
   // cada arrastre/asignación/creación era una escritura suelta a Firestore;
   // ahora es una sola tanda cuando el admin decide que terminó por ahora.
-  async function syncStops() {
-    if (stopsPendingCount === 0 || syncingStops) return
+  // Devuelve cuántos cambios de paradas quedaron SIN guardar (0 = todo
+  // guardado). Si ya hay un guardado en curso, espera ese mismo en vez de salir
+  // sin hacer nada: antes la nube, en ese caso, seguía de largo y publicaba lo
+  // viejo del disco (caso 29A, dic 2026).
+  const syncPromiseRef = useRef<Promise<number> | null>(null)
+  function syncStops(): Promise<number> {
+    if (syncPromiseRef.current) return syncPromiseRef.current
+    if (stopsPendingCount === 0) return Promise.resolve(0)
+    const p = syncStopsOnce().finally(() => { syncPromiseRef.current = null })
+    syncPromiseRef.current = p
+    return p
+  }
+
+  async function syncStopsOnce(): Promise<number> {
+    // Tope por pedido: uno colgado dejaba el guardado trabado para siempre
+    // (syncingStops quedaba en true y ni el autoguardado ni la nube volvían a
+    // guardar nada).
+    const timeout = () => AbortSignal.timeout(30000)
     setSyncingStops(true)
     setStopsSyncMessage(null)
     try {
@@ -2362,7 +2395,7 @@ export function LineEditor() {
       // pendiente para poder reintentarlo, no perderse en silencio.
       const stillPendingDeletes = new Set(pendingDeleteStopIds)
       for (const id of pendingDeleteStopIds) {
-        const res = await fetch(`/api/admin/stops/${id}`, { method: "DELETE" }).catch(() => null)
+        const res = await fetch(`/api/admin/stops/${id}`, { method: "DELETE", signal: timeout() }).catch(() => null)
         if (res?.ok) {
           stillPendingDeletes.delete(id)
           deleted++
@@ -2370,10 +2403,21 @@ export function LineEditor() {
           failed++
         }
       }
-      setPendingDeleteStopIds(stillPendingDeletes)
+      // Se sacan de pendientes SOLO los borrados que se hicieron; los que se
+      // marcaron mientras tanto quedan (antes se pisaba la lista entera con la
+      // foto del comienzo y esos se perdían).
+      const deletedNow = [...pendingDeleteStopIds].filter((id) => !stillPendingDeletes.has(id))
+      setPendingDeleteStopIds((prev) => {
+        const next = new Set(prev)
+        for (const id of deletedNow) next.delete(id)
+        return next
+      })
 
       const idRemap = new Map<string, string>()
       const stillDirty = new Set(dirtyStopIds)
+      // La versión de cada parada que se mandó al servidor: si al terminar la
+      // de la pantalla es otra, se volvió a tocar y tiene que seguir pendiente.
+      const sentVersion = new Map<string, Stop>()
       for (const id of dirtyStopIds) {
         const stop = stops.find((s) => s.id === id)
         if (!stop) {
@@ -2386,6 +2430,7 @@ export function LineEditor() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ lat: stop.lat, lng: stop.lng, name: stop.name }),
+            signal: timeout(),
           }).catch(() => null)
           const data = res?.ok ? await res.json().catch(() => null) : null
           if (res?.ok && data?.id) {
@@ -2398,11 +2443,12 @@ export function LineEditor() {
             // pendiente (con el id nuevo) para que el próximo sync la
             // termine de actualizar, en vez de darla por hecha.
             let assignOk = true
-            if (stop.lines.length > 0 || stop.note || stop.description || stop.status || stop.mindMap || stop.metrobus) {
+            if (stop.lines.length > 0 || stop.note || stop.description || stop.status || stop.mindMap || stop.metrobus || stop.darsena) {
               const assignRes = await fetch(`/api/admin/stops/${data.id}`, {
                 method: "PATCH",
+                signal: timeout(),
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ lines: stop.lines, note: stop.note ?? "", description: stop.description ?? "", status: stop.status ?? "confirmed", mindMap: stop.mindMap ?? false, mindMapIcon: stop.mindMapIcon ?? "", mindMapIcons: stopIcons(stop), mindMapName: stop.mindMapName ?? "", mindMapLines: stop.mindMapLines ?? [], metrobus: stop.metrobus ?? false }),
+                body: JSON.stringify({ lines: stop.lines, note: stop.note ?? "", description: stop.description ?? "", status: stop.status ?? "confirmed", mindMap: stop.mindMap ?? false, mindMapIcon: stop.mindMapIcon ?? "", mindMapIcons: stopIcons(stop), mindMapName: stop.mindMapName ?? "", mindMapLines: stop.mindMapLines ?? [], metrobus: stop.metrobus ?? false, darsena: stop.darsena ?? "" }),
               }).catch(() => null)
               assignOk = assignRes?.ok ?? false
             }
@@ -2415,6 +2461,7 @@ export function LineEditor() {
         } else {
           const res = await fetch(`/api/admin/stops/${id}`, {
             method: "PATCH",
+            signal: timeout(),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               lat: stop.lat,
@@ -2428,12 +2475,14 @@ export function LineEditor() {
               mindMapIcon: stop.mindMapIcon ?? "",
               mindMapIcons: stopIcons(stop),
               metrobus: stop.metrobus ?? false,
+              darsena: stop.darsena ?? "",
               mindMapName: stop.mindMapName ?? "",
               mindMapLines: stop.mindMapLines ?? [],
             }),
           }).catch(() => null)
           if (res?.ok) {
             stillDirty.delete(id)
+            sentVersion.set(id, stop)
             updated++
           } else {
             failed++
@@ -2453,17 +2502,45 @@ export function LineEditor() {
           }
         }
       }
-      setDirtyStopIds(stillDirty)
+      // Pendientes al terminar: lo que había antes, menos lo que se guardó y
+      // no se volvió a tocar mientras tanto. Los cambios hechos durante el
+      // guardado (por ejemplo, cambiar el código de un ramal, que marca
+      // decenas de paradas) se conservan para el próximo guardado; antes se
+      // pisaba la lista con la foto del comienzo y esos cambios se perdían.
+      const snapshot = new Set(dirtyStopIds)
+      const nextDirty = (prev: Set<string>) => {
+        const next = new Set<string>()
+        for (const id of prev) {
+          const remapped = idRemap.get(id)
+          if (remapped) {
+            if (stillDirty.has(remapped)) next.add(remapped)
+            continue
+          }
+          const savedNow = snapshot.has(id) && !stillDirty.has(id)
+          const current = stopsNowRef.current.find((s) => s.id === id)
+          const touchedAgain = sentVersion.has(id) && current !== undefined && current !== sentVersion.get(id)
+          if (!savedNow || touchedAgain) next.add(id)
+        }
+        // Paradas nuevas cuya asignación falló: quedan pendientes con el id real.
+        for (const id of stillDirty) if (!snapshot.has(id)) next.add(id)
+        return next
+      }
+      // React corre la función de setDirtyStopIds recién en el próximo render:
+      // la cuenta de lo que queda sin guardar se hace aparte, con la lista
+      // actual de pendientes.
+      const remaining = nextDirty(dirtyNowRef.current).size + stillPendingDeletes.size
+      setDirtyStopIds(nextDirty)
       autoSyncFailuresRef.current = failed > 0 ? autoSyncFailuresRef.current + 1 : 0
       if (failed === 0 && created + updated + deleted === 0) {
         setStopsSyncMessage(null)
-        return
+        return remaining
       }
       setStopsSyncMessage(
         failed > 0
           ? `${failed} cambio(s) de paradas no se pudieron guardar; se reintenta solo.`
           : `Paradas guardadas (${created} creadas, ${updated} actualizadas, ${deleted} borradas).`
       )
+      return remaining
     } finally {
       setSyncingStops(false)
     }
@@ -4023,12 +4100,20 @@ export function LineEditor() {
     setPublishingStops(true)
     setPublishMessage("Publicando líneas y paradas...")
     try {
-      if (stopsPendingCount > 0) {
-        await syncStopsRef.current()
-        if (autoSyncFailuresRef.current > 0) {
-          setPublishMessage("No se pudieron guardar todas las paradas, así que no se publicó nada. Probá de nuevo en unos segundos.")
+      // Primero se guarda todo lo pendiente (esperando un guardado que ya
+      // estuviera en curso) y recién después se publica: lo publicado sale del
+      // disco, así que si algo quedara sin guardar se publicaría una versión
+      // distinta de la que se ve en pantalla. Si queda algo, no se publica.
+      if (stopsPendingCount > 0 || syncPromiseRef.current) {
+        setPublishMessage("Guardando paradas antes de publicar...")
+        const remaining = await syncStopsRef.current()
+        if (remaining > 0) {
+          setPublishMessage(
+            `No se publicó nada: ${remaining} cambio(s) de paradas todavía no se guardaron. Esperá unos segundos y probá de nuevo.`
+          )
           return
         }
+        setPublishMessage("Publicando líneas y paradas...")
       }
       const linesRes = await fetch("/api/admin/custom-lines/publish", {
         method: "POST",
@@ -4152,14 +4237,6 @@ export function LineEditor() {
         ) : (
         <>
 
-        <Button size="sm" variant="outline" onClick={() => setLogoutConfirmOpen(true)} className="w-full">
-
-          <LogOut className="h-3.5 w-3.5 mr-1" /> Cerrar sesión
-
-        </Button>
-
-
-
         <div>
 
           <div className="flex items-center justify-between mb-2">
@@ -4251,128 +4328,178 @@ export function LineEditor() {
 
         {stopsSyncMessage && <p className="text-xs text-muted-foreground">{stopsSyncMessage}</p>}
 
+        {showPendingStops && stopsPendingCount > 0 && (
+          <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+            {stopsPendingCount} cambio(s) de paradas sin guardar{syncingStops ? " (guardando…)" : ""}. Lo publicado no los incluye hasta que se guarden.
+          </p>
+        )}
+
 
 
         <div className="flex-1">
 
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-start justify-between gap-2 mb-2">
 
-            <h2 className="font-semibold text-sm">Líneas guardadas</h2>
+            <h2 className="shrink-0 pt-0.5 font-semibold text-sm">Líneas guardadas</h2>
 
-            <div className="flex items-center gap-1">
-
-              <button
-
-                title="Deshacer"
-
-                className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground"
-
-                onClick={undoLastAction}
-
-                disabled={history.length === 0}
-
-              >
-
-                <Undo2 className="h-4 w-4" />
-
-              </button>
-
-              <button
-
-                title="Rehacer"
-
-                className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground"
-
-                onClick={redoLastAction}
-
-                disabled={redoStack.length === 0}
-
-              >
-
-                <Redo2 className="h-4 w-4" />
-
-              </button>
-
-              <button
-
-                title="Prender/apagar todas"
-
-                className="p-1 text-muted-foreground hover:text-foreground"
-
-                onClick={toggleAllVisible}
-
-              >
-
-                {lines.every((l) => l.visible !== false) ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-
-              </button>
-
-              <button
-
-                title="Nueva carpeta"
-
-                className="p-1 text-muted-foreground hover:text-foreground"
-
-                onClick={() => openCreateFolder(null)}
-
-              >
-
-                <FolderPlus className="h-4 w-4" />
-
-              </button>
-
-              <button
-
-                title="Publicar todo: líneas, paradas y orden del mapa esquemático (genera public/variants, public/stops y public/mindmap-order)"
-
-                className="p-1 text-muted-foreground hover:text-foreground"
-
-                onClick={publishEverything}
-
-                disabled={publishingStops}
-
-              >
-
-                <UploadCloud className="h-4 w-4" />
-
-              </button>
-
-              <ReportsPanel />
-              <AlertsPanel />
-
-              <button
-                title="Editor de carteleras (ramaleras)"
-                className="p-1 text-muted-foreground hover:text-foreground"
-                onClick={() => router.push("/admin/carteleras")}
-              >
-                <span className="text-sm leading-none">🪧</span>
-              </button>
-              <button
-                title={stopMode ? "Salir del modo Paradas" : "Modo Paradas: click en el mapa agrega una parada"}
-                className={"p-1 hover:text-foreground" + (stopMode ? " text-primary" : " text-muted-foreground")}
-                onClick={() => setStopMode((v) => !v)}
-              >
-                <MapPin className="h-4 w-4" />
-              </button>
-
-              <button
-                title={stopsVisible ? "Ocultar paradas en el mapa" : "Mostrar paradas en el mapa"}
-                className="p-1 text-muted-foreground hover:text-foreground"
-                onClick={() => setStopsVisible((v) => !v)}
-              >
-                {stopsVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-              </button>
-
-              <button
-                title="Respaldar TODO (líneas y paradas) en Firebase — solo escribe, no lee ni gasta la cuota de lecturas"
-                className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                onClick={backupToFirebase}
-                disabled={backingUpFirebase}
-              >
-                <Database className="h-4 w-4" />
-              </button>
-
-            </div>
+            {/* Se acomoda desde la propia barra; el orden guardado va por id (ver editable-toolbar.tsx). */}
+            <EditableToolbar
+              items={[
+                {
+                  id: "undo",
+                  label: "Deshacer",
+                  node: (
+                    <button
+                      title="Deshacer"
+                      className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground"
+                      onClick={undoLastAction}
+                      disabled={history.length === 0}
+                    >
+                      <Undo2 className="h-4 w-4" />
+                    </button>
+                  ),
+                },
+                {
+                  id: "redo",
+                  label: "Rehacer",
+                  node: (
+                    <button
+                      title="Rehacer"
+                      className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground"
+                      onClick={redoLastAction}
+                      disabled={redoStack.length === 0}
+                    >
+                      <Redo2 className="h-4 w-4" />
+                    </button>
+                  ),
+                },
+                {
+                  id: "toggle-lines",
+                  label: "Prender/apagar todas",
+                  node: (
+                    <button
+                      title="Prender/apagar todas"
+                      className="p-1 text-muted-foreground hover:text-foreground"
+                      onClick={toggleAllVisible}
+                    >
+                      {lines.every((l) => l.visible !== false) ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </button>
+                  ),
+                },
+                {
+                  id: "new-folder",
+                  label: "Nueva carpeta",
+                  node: (
+                    <button
+                      title="Nueva carpeta"
+                      className="p-1 text-muted-foreground hover:text-foreground"
+                      onClick={() => openCreateFolder(null)}
+                    >
+                      <FolderPlus className="h-4 w-4" />
+                    </button>
+                  ),
+                },
+                {
+                  id: "publish",
+                  label: "Publicar todo",
+                  node: (
+                    <button
+                      title="Publicar todo: líneas, paradas y orden del mapa esquemático (genera public/variants, public/stops y public/mindmap-order)"
+                      className="p-1 text-muted-foreground hover:text-foreground"
+                      onClick={publishEverything}
+                      disabled={publishingStops}
+                    >
+                      <UploadCloud className="h-4 w-4" />
+                    </button>
+                  ),
+                },
+                {
+                  id: "reports",
+                  label: "Quejas y reportes",
+                  node: (
+                    <ReportsPanel />
+                  ),
+                },
+                {
+                  id: "alerts",
+                  label: "Alertas",
+                  node: (
+                    <AlertsPanel />
+                  ),
+                },
+                {
+                  id: "carteleras",
+                  label: "Carteleras",
+                  node: (
+                    <button
+                      title="Editor de carteleras (ramaleras)"
+                      className="p-1 text-muted-foreground hover:text-foreground"
+                      onClick={() => router.push("/admin/carteleras")}
+                    >
+                      <span className="text-sm leading-none">🪧</span>
+                    </button>
+                  ),
+                },
+                {
+                  id: "stop-mode",
+                  label: "Modo Paradas",
+                  node: (
+                    <button
+                      title={stopMode ? "Salir del modo Paradas" : "Modo Paradas: click en el mapa agrega una parada"}
+                      className={"p-1 hover:text-foreground" + (stopMode ? " text-primary" : " text-muted-foreground")}
+                      onClick={() => setStopMode((v) => !v)}
+                    >
+                      <MapPin className="h-4 w-4" />
+                    </button>
+                  ),
+                },
+                {
+                  id: "stop-search",
+                  label: "Buscar paradas",
+                  node: (
+                    <button
+                      title="Buscar paradas"
+                      className={"p-1 hover:text-foreground" + (stopSearchOpen ? " text-primary" : " text-muted-foreground")}
+                      onClick={() => {
+                        if (stopSearchOpen) { closeStopSearch(); return }
+                        // A pantalla completa, el panel lateral taparía el buscador y el mapa.
+                        setSidebarExpanded(false)
+                        setStopSearchOpen(true)
+                      }}
+                    >
+                      <Search className="h-4 w-4" />
+                    </button>
+                  ),
+                },
+                {
+                  id: "toggle-stops",
+                  label: "Mostrar/ocultar paradas",
+                  node: (
+                    <button
+                      title={stopsVisible ? "Ocultar paradas en el mapa" : "Mostrar paradas en el mapa"}
+                      className="p-1 text-muted-foreground hover:text-foreground"
+                      onClick={() => setStopsVisible((v) => !v)}
+                    >
+                      {stopsVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </button>
+                  ),
+                },
+                {
+                  id: "firebase-backup",
+                  label: "Respaldar en Firebase",
+                  node: (
+                    <button
+                      title="Respaldar TODO (líneas y paradas) en Firebase — solo escribe, no lee ni gasta la cuota de lecturas"
+                      className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                      onClick={backupToFirebase}
+                      disabled={backingUpFirebase}
+                    >
+                      <Database className="h-4 w-4" />
+                    </button>
+                  ),
+                },
+              ]}
+            />
 
           </div>
 
@@ -4724,6 +4851,17 @@ export function LineEditor() {
         initialRef={lineFilterRef}
         allLines={lines.map((l) => ({ ref: l.ref, color: l.color, discontinued: l.discontinued, points: l.points }))}
       />
+      <StopSearchPanel
+        open={stopSearchOpen}
+        onClose={closeStopSearch}
+        stops={stops}
+        lines={lines}
+        onFocusStop={focusStopOnMap}
+        onEditStop={(id) => {
+          const stop = stops.find((s) => s.id === id)
+          if (stop) openStopDialog(stop)
+        }}
+      />
       <MindMapDialog open={mindMapOpen} onOpenChange={setMindMapOpen} lineRef={lineFilterRef} />
 
       <Dialog open={dupLine !== null} onOpenChange={(open) => { if (!open) setDupLine(null) }}>
@@ -4897,7 +5035,18 @@ export function LineEditor() {
           <div className="mt-2 flex flex-wrap gap-2">
             <CheckToggle checked={stopMetrobusDraft} onChange={setStopMetrobusDraft}>Metrobús</CheckToggle>
             <CheckToggle checked={stopMindMapDraft} onChange={setStopMindMapDraft}>Mapa mental</CheckToggle>
+            <CheckToggle checked={stopIsDarsenaDraft} onChange={setStopIsDarsenaDraft}>Dársena</CheckToggle>
           </div>
+          {stopIsDarsenaDraft && (
+            <Input
+              className="mt-2 h-8 text-xs"
+              placeholder="Número o letra de dársena (ej: 12, A, 3 a 5)"
+              aria-label="Número o letra de dársena"
+              maxLength={60}
+              value={stopDarsenaDraft}
+              onChange={(e) => setStopDarsenaDraft(e.target.value)}
+            />
+          )}
           {stopMindMapDraft && (
             <Input
               className="mt-2 h-8 text-xs"
@@ -4962,15 +5111,6 @@ export function LineEditor() {
             )
           })()}
           {selectedStop && <StopStreetView lat={selectedStop.lat} lng={selectedStop.lng} />}
-          {selectedStop && (
-            <StopImageField
-              stopId={selectedStop.id}
-              hasImage={stopImages.has(selectedStop.id)}
-              credit={stopCredits[selectedStop.id] ?? "Google Maps"}
-              onCreditChange={(c) => setStopCredits((prev) => ({ ...prev, [selectedStop.id]: c }))}
-              onChange={(has) => setStopImages((prev) => { const n = new Set(prev); if (has) n.add(selectedStop.id); else n.delete(selectedStop.id); return n })}
-            />
-          )}
           <p className="text-xs text-muted-foreground mt-2">
             Ramales visibles (apagá con el ojo los que no quieras ver acá):
           </p>
@@ -5102,35 +5242,6 @@ export function LineEditor() {
 
       </AlertDialog>
 
-
-
-      <AlertDialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
-
-        <AlertDialogContent>
-
-          <AlertDialogHeader>
-
-            <AlertDialogTitle>¿Estás seguro que querés cerrar sesión?</AlertDialogTitle>
-
-            <AlertDialogDescription>Vas a tener que volver a hacer el login para seguir editando.</AlertDialogDescription>
-
-          </AlertDialogHeader>
-
-          <AlertDialogFooter>
-
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-
-            <AlertDialogAction onClick={handleLogout} disabled={loggingOut}>
-
-              {loggingOut ? "Cerrando..." : "Cerrar sesión"}
-
-            </AlertDialogAction>
-
-          </AlertDialogFooter>
-
-        </AlertDialogContent>
-
-      </AlertDialog>
 
 
 

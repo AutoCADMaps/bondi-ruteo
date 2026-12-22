@@ -308,6 +308,31 @@ const CUSTOM: Record<string, ReactNode> = {
       <path d="M16 13v2"/>
     </>
   ),
+  // Calle simple: mismo estilo que Avenida, pero con dos bordes y una sola
+  // línea del medio, punteada.
+  Calle: (
+    <>
+      <path d="M7 3v18"/>
+      <path d="M17 3v18"/>
+      <path d="M12 3v3"/>
+      <path d="M12 10.500v3"/>
+      <path d="M12 18v3"/>
+    </>
+  ),
+  // Cruce de dos calles en perpendicular (un "+" hecho con calles): cuatro
+  // esquinas y la línea del medio de cada calle.
+  CruceCalles: (
+    <>
+      <path d="M9 3v6H3"/>
+      <path d="M15 3v6h6"/>
+      <path d="M9 21v-6H3"/>
+      <path d="M15 21v-6h6"/>
+      <path d="M12 3v3"/>
+      <path d="M12 18v3"/>
+      <path d="M3 12h3"/>
+      <path d="M18 12h3"/>
+    </>
+  ),
   Monumento: (
     <>
       <path d="M5.500 21h13"/>

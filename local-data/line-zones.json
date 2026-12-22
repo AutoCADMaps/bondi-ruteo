@@ -529,20 +529,20 @@
  },
  "26": {
   "partidos": [
-   "Comuna 7",
-   "Comuna 6",
-   "Comuna 5",
+   "Comuna 1",
    "Comuna 3",
-   "Comuna 1"
+   "Comuna 5",
+   "Comuna 6",
+   "Comuna 7"
   ],
   "localidades": [
-   "Flores",
-   "Parque Chacabuco",
-   "Caballito",
    "Almagro",
    "Balvanera",
-   "San Nicolás",
-   "Retiro"
+   "Caballito",
+   "Flores",
+   "Parque Chacabuco",
+   "Retiro",
+   "San Nicolás"
   ],
   "description": "Retiro - Bajo Flores"
  },

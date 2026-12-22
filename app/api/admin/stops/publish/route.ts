@@ -2,7 +2,6 @@ import { NextResponse } from "next/server"
 import { mkdirSync, writeFileSync } from "fs"
 import { join } from "path"
 import { gzipSync } from "zlib"
-import { listStopImages, readCredit } from "@/lib/stop-images"
 import { getAllLines, getAllStops } from "@/lib/local-data"
 import { isMindMapIconKey } from "@/lib/mind-map-icons"
 
@@ -56,7 +55,6 @@ const cellKey = (lat: number, lng: number) => `${Math.floor(lat / GRID_CELL_DEG)
 // veces en la lista, una por cada order.
 export async function POST() {
   const allStops = getAllStops()
-  const images = listStopImages()
 
   // ramalRef -> línea (ref) y color, solo de los ramales que se publican.
   const ramalToLine = new Map<string, { ref: string; color: string }>()
@@ -113,7 +111,7 @@ export async function POST() {
   const byRamalRef = new Map<
     string,
     {
-      lat: number; lng: number; name: string; order: number; img?: string; credit?: string
+      lat: number; lng: number; name: string; order: number
       mindMap?: boolean; mindMapIcon?: string; mindMapIcons?: string[]; mindMapName?: string; combos?: { r: string; c: string }[]; metrobus?: boolean
       st?: string; id?: string; desc?: string
     }[]
@@ -133,8 +131,6 @@ export async function POST() {
         lng: stop.lng,
         name: stop.name || "",
         order: l.order,
-        // Foto de la parada (public/paradas/{id}.webp), si se cargó una.
-        ...(images.has(stop.id) ? { img: `${stop.id}.webp`, credit: readCredit(stop.id) } : {}),
         ...(inMindMap ? { mindMap: true } : {}),
         ...(stop.metrobus === true ? { metrobus: true } : {}),
         // Clasificación hecha en Ruteo (confirmada, dudosa, inventada…).

@@ -426,7 +426,33 @@ export function MindMapView({
       }
       if (!blocked) return cf
     }
-    return colOfLane(ownLane)
+    return sharedCol(ownLane, from, to, cf, endCol(to, e))
+  }
+  // Columna para esquivar: la del ramal, salvo que otros ramales hagan ese mismo
+  // tramo; en ese caso van todos por una sola. Si no, cada uno bajaba por la
+  // suya y entre las mismas dos paradas salían varias curvas (línea 33: C1 y C2
+  // entre Eva Perón y Camino General Belgrano). Se elige la columna de una de las
+  // dos paradas y, si no, la más cercana al tronco (o al principal). Siempre
+  // está libre: es la de un ramal que no tiene paradas en el medio.
+  const lanesByPair = new Map<string, Set<number>>()
+  for (const e of data.edges) {
+    const lane = laneOfRamal.get(e.via ?? e.ramalRef)
+    if (lane === undefined) continue
+    for (const k of [`${e.from}|${e.to}`, `${e.to}|${e.from}`]) {
+      if (!lanesByPair.has(k)) lanesByPair.set(k, new Set())
+      lanesByPair.get(k)!.add(lane)
+    }
+  }
+  const sharedCol = (ownLane: number, from: MindMapNode, to: MindMapNode, c1: number, c2: number): number => {
+    const own = laneInfo.get(ownLane)
+    // Con ramales principales, solo con los de su mismo grupo y lado.
+    const cols = [...(lanesByPair.get(`${from.id}|${to.id}`) ?? [])]
+      .filter((l) => laneInfo.get(l)?.axis === own?.axis && laneInfo.get(l)?.side === own?.side)
+      .map(colOfLane)
+    if (cols.length === 0) return colOfLane(ownLane)
+    const atStop = cols.filter((c) => c === c1 || c === c2)
+    const options = atStop.length > 0 ? atStop : cols
+    return own?.side === "left" ? Math.max(...options) : Math.min(...options)
   }
   // Dibujo de un tramo. Entre dos filas seguidas es una curva suave. Si el
   // tramo saltea filas (paradas de otro ramal en el medio), baja derecho por el

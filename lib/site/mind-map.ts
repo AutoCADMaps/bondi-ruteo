@@ -127,7 +127,10 @@ function normalizeName(name: string): string {
 // Radio dentro del cual dos paradas con el mismo nombre se consideran "la
 // misma área" para el esquema (no hace falta que sea exactamente la misma
 // parada — es esquemático).
-const SAME_AREA_METERS = 400
+// Subido de 400 a 1500 m (dic 2026): la parada de la ida y la de la vuelta con
+// el mismo nombre a veces quedan a ~500 m (ej. Parque Lezama en la 29) y salían
+// como dos filas.
+const SAME_AREA_METERS = 1500
 
 
 interface Instance {
@@ -935,29 +938,39 @@ export function buildMindMap(ramales: MindMapRamalInput[], currentRef?: string, 
         nbrs.get(o.from)!.push({ to: o.to, o })
         nbrs.get(o.to)!.push({ to: o.from, o })
       }
+      // El camino que pasa por MÁS paradas, siempre hacia adelante en las
+      // filas (no el más corto: si dos rápidos saltean las mismas paradas, el
+      // más corto era el salto directo del otro rápido, y ninguno de los dos
+      // seguía a los comunes; quedaban bajando aparte, caso 21G/21H).
+      const [startId, endId] = a.layer <= b.layer ? [e.from, e.to] : [e.to, e.from]
+      const inPath = [...nbrs.keys()].sort((x, y) => nodesById.get(x)!.layer - nodesById.get(y)!.layer)
+      const best = new Map<string, number>([[startId, 0]])
       const prev = new Map<string, { from: string; o: MindMapEdge }>()
-      const seen = new Set([e.from])
-      let frontier = [e.from]
-      while (frontier.length > 0 && !prev.has(e.to)) {
-        const next: string[] = []
-        for (const id of frontier) {
-          for (const { to, o } of nbrs.get(id) ?? []) {
-            if (seen.has(to)) continue
-            seen.add(to)
+      for (const id of inPath) {
+        const here = best.get(id)
+        if (here === undefined) continue
+        const lay = nodesById.get(id)!.layer
+        for (const { to, o } of nbrs.get(id) ?? []) {
+          if (nodesById.get(to)!.layer <= lay) continue
+          if ((best.get(to) ?? -1) < here + 1) {
+            best.set(to, here + 1)
             prev.set(to, { from: id, o })
-            next.push(to)
           }
         }
-        frontier = next
       }
       const path: MindMapEdge[] = []
-      if (prev.has(e.to)) {
-        for (let cur = e.to; cur !== e.from; cur = prev.get(cur)!.from) {
+      if (prev.has(endId)) {
+        for (let cur = endId; cur !== startId; cur = prev.get(cur)!.from) {
           const { from, o } = prev.get(cur)!
           path.unshift({
             from, to: cur, ramalRef: e.ramalRef, color: e.color, via: o.via ?? o.ramalRef,
             ...(e.metrobus && o.metrobus ? { metrobus: true } : {}),
           })
+        }
+        // Mismo sentido que el tramo original.
+        if (startId !== e.from) {
+          path.reverse()
+          for (let i = 0; i < path.length; i++) path[i] = { ...path[i], from: path[i].to, to: path[i].from }
         }
       }
       if (path.length >= 2) path.forEach(push)

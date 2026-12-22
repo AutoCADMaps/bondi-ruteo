@@ -8681,12 +8681,12 @@
     }
    ],
    "ramalRef": "88A",
-   "discontinued": false,
+   "discontinued": true,
    "name": "Once → x Rivadavia → Lobos (Terminal)",
    "order": 0,
    "folderId": "CEYrs7CEodFuG9Pe4ZGM",
    "visible": false,
-   "updatedAt": 1793492031177
+   "updatedAt": 1797451013108
   },
   {
    "id": "8Z9joZT4h95unkiYtTPH",
@@ -17508,7 +17508,8 @@
    "order": 1,
    "folderId": "CEYrs7CEodFuG9Pe4ZGM",
    "visible": false,
-   "updatedAt": 1793492046261
+   "updatedAt": 1797451017335,
+   "discontinued": true
   },
   {
    "id": "dEvOP4G8CY6WLzWgMaTQ",

@@ -7565,7 +7565,7 @@
    "ref": "8",
    "order": 0,
    "visible": false,
-   "updatedAt": 1796669259144
+   "updatedAt": 1797866174026
   },
   {
    "id": "nyPB4A70jVbLeun5JzWl",
@@ -14843,7 +14843,7 @@
    "ref": "8",
    "order": 1,
    "visible": false,
-   "updatedAt": 1796669107864
+   "updatedAt": 1797812170845
   },
   {
    "id": "nv6DIkTYAGDFhcfJ8JND",
@@ -14852,20 +14852,8 @@
    "createdAt": 1784423132581,
    "points": [
     {
-     "lat": -34.632450010978516,
-     "lon": -58.358897385419716
-    },
-    {
-     "lat": -34.6323726,
-     "lon": -58.3589428
-    },
-    {
-     "lat": -34.6322932,
-     "lon": -58.3589893
-    },
-    {
-     "lat": -34.6318799,
-     "lon": -58.3592356
+     "lat": -34.63163316737944,
+     "lon": -58.35936846510318
     },
     {
      "lat": -34.6314617,
@@ -19557,7 +19545,7 @@
    "ref": "8",
    "order": 2,
    "visible": false,
-   "updatedAt": 1796664224445
+   "updatedAt": 1797812170869
   },
   {
    "id": "fB8lAGv52bLuLf6zAUZq",
@@ -23867,7 +23855,7 @@
    "ref": "8",
    "order": 3,
    "visible": false,
-   "updatedAt": 1796664224455
+   "updatedAt": 1797812170891
   },
   {
    "id": "zILuCVb7Voo9M8WWiher",
@@ -27018,7 +27006,7 @@
    "name": "[Ex 5]: Piedra Buena → Terminal Retiro",
    "discontinued": false,
    "visible": false,
-   "updatedAt": 1796666674596
+   "updatedAt": 1797812170937
   },
   {
    "id": "3P6CmvGGDCu94DOY9wap",
@@ -30109,7 +30097,7 @@
    "name": "[Ex 5]: Terminal Retiro → Piedra Buena",
    "discontinued": false,
    "visible": false,
-   "updatedAt": 1796664554706
+   "updatedAt": 1797885594380
   },
   {
    "id": "1VX4VGsCF53mdFrKlGwd",
@@ -35283,7 +35271,7 @@
    ],
    "order": 6,
    "visible": false,
-   "updatedAt": 1796668215297
+   "updatedAt": 1797812170963
   },
   {
    "id": "HOgmr7v2HOMTHLNHjs2v",
@@ -40297,7 +40285,7 @@
    ],
    "order": 7,
    "visible": false,
-   "updatedAt": 1796668744273
+   "updatedAt": 1797812171056
   },
   {
    "id": "3ePYsGoTWyYCXivV1UdP",
@@ -41931,7 +41919,7 @@
    ],
    "order": 8,
    "visible": false,
-   "updatedAt": 1796671822766,
+   "updatedAt": 1797812171091,
    "discontinued": false
   },
   {
@@ -43654,7 +43642,7 @@
    "ref": "8",
    "order": 9,
    "visible": false,
-   "updatedAt": 1796672404613,
+   "updatedAt": 1797812171131,
    "discontinued": false
   }
  ]

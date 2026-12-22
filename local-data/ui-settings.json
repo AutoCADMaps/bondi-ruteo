@@ -1,0 +1,33 @@
+{
+ "toolbar": [
+  "toggle-lines",
+  "undo",
+  "redo",
+  "new-folder",
+  "carteleras",
+  "stop-mode",
+  "toggle-stops",
+  "stop-search",
+  "reports",
+  "alerts",
+  "publish",
+  "firebase-backup"
+ ],
+ "toolbarSlots": [
+  "toggle-lines",
+  "undo",
+  "redo",
+  "new-folder",
+  "carteleras",
+  "stop-mode",
+  "toggle-stops",
+  "stop-search",
+  "reports",
+  "alerts",
+  "",
+  "",
+  "",
+  "publish",
+  "firebase-backup"
+ ]
+}

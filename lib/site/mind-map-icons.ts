@@ -73,6 +73,8 @@ export const MIND_MAP_ICONS: MindMapIconDef[] = [
   { key: "diversiones", label: "Parque de diversiones", shape: "custom:Diversiones", auto: false },
   { key: "autopista", label: "Autopista", shape: "custom:Autopista", auto: false },
   { key: "avenida", label: "Avenida", shape: "custom:Avenida", auto: false },
+  { key: "calle", label: "Calle", shape: "custom:Calle", auto: false },
+  { key: "cruce_calles", label: "Cruce de calles", shape: "custom:CruceCalles", auto: false },
   { key: "monumento", label: "Monumento", shape: "custom:Monumento", auto: false },
   { key: "memoria", label: "Memoria (Madres / desaparecidos)", shape: "custom:Panuelo", auto: false },
   { key: "obelisco", label: "Obelisco", shape: "custom:Obelisco", auto: false },

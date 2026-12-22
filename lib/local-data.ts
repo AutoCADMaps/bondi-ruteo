@@ -74,6 +74,9 @@ export interface Stop {
   mindMapLines?: string[]
   // Parada del sistema Metrobús (carril exclusivo).
   metrobus?: boolean
+  // Dársena (número, letra o texto corto, ej. "12" o "A - B"). Vacío = no es
+  // una dársena. Por ahora queda solo en Ruteo: no se publica en la página.
+  darsena?: string
   createdAt: number
   updatedAt: number
 }
@@ -284,6 +287,26 @@ export function deleteStop(id: string): boolean {
   stopsById!.delete(id)
   persistStops()
   return true
+}
+// Cambia el código de ramal en todas las paradas asignadas a él (mismo punto
+// del trazado), de una sola vez y en el servidor. Lo usa el guardado de un
+// ramal cuando cambia su código: antes eso lo hacía solo la pantalla de Ruteo
+// y dependía de que después se guardaran las paradas; si ese guardado no
+// llegaba, el disco quedaba con las paradas en el código viejo y al reusar ese
+// código otro ramal se las quedaba (caso 29A / 29A., dic 2026).
+export function renameStopRamalRef(oldRef: string, newRef: string): number {
+  loadStops()
+  const from = oldRef.trim(), to = newRef.trim()
+  if (!from || !to || from === to) return 0
+  let changed = 0
+  const now = Date.now()
+  for (const [id, s] of stopsById!) {
+    if (!s.lines.some((l) => l.ramalRef.trim() === from)) continue
+    stopsById!.set(id, { ...s, lines: s.lines.map((l) => (l.ramalRef.trim() === from ? { ...l, ramalRef: to } : l)), updatedAt: now })
+    changed++
+  }
+  if (changed > 0) persistStops()
+  return changed
 }
 
 // ---------------------------------------------------------------- zonas

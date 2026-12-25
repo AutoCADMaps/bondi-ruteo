@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Clock, FileText, Plus, RefreshCw, Trash2, TriangleAlert, X } from "lucide-react"
+import { Clock, FileText, Plus, RefreshCw, Route, Trash2, TriangleAlert, X } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import {
   AlertDialog,
@@ -16,6 +16,9 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { SelectMenu } from "@/components/ui/select-menu"
+import { DetourEditor, type DetourLine } from "@/components/admin/detour-editor"
+import type { Stop } from "@/lib/admin-stops"
+import type { Detour } from "@/lib/site/detours"
 
 // Alertas de servicio (desvíos, obras, demoras, avisos): se cargan acá, con su
 // duración, y aparecen en el sitio. También se pueden cargar desde el bot de
@@ -37,6 +40,7 @@ interface ServiceAlert {
   cancelledAt: string | null
   source: string
   createdAt: string
+  detours: Detour[]
 }
 interface LegacyAlert { path: string; category: string; ref: string; text: string }
 interface Payload { active: ServiceAlert[]; recent: ServiceAlert[]; legacy: LegacyAlert[]; refs: string[] }
@@ -106,7 +110,8 @@ function Duration({ a }: { a: { startsAt: string; endsAt: string | null } }) {
 
 const chip = "rounded-full bg-[#7F00FF]/12 px-2 py-0.5 text-[11px] font-semibold text-[#7F00FF] dark:text-[#a855f7]"
 
-export function AlertsPanel() {
+// "lines" y "stops" son los del editor: se usan para dibujar los desvíos.
+export function AlertsPanel({ lines, stops }: { lines: DetourLine[]; stops: Stop[] }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<"active" | "new">("active")
   const [data, setData] = useState<Payload | null>(null)
@@ -114,6 +119,7 @@ export function AlertsPanel() {
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [confirmLegacy, setConfirmLegacy] = useState<LegacyAlert | null>(null)
+  const [drawing, setDrawing] = useState<ServiceAlert | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -149,6 +155,15 @@ export function AlertsPanel() {
     } finally {
       setBusyId(null)
     }
+  }
+
+  // A diferencia de patch, tira el error: lo muestra la ventana del desvío, que
+  // queda abierta con lo dibujado.
+  async function saveDetours(id: number, detours: Detour[]) {
+    const res = await fetch("/api/admin/service-alerts", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action: "detours", detours }) })
+    const b = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(b.error || `Error ${res.status}`)
+    await load()
   }
 
   async function removeLegacy(a: LegacyAlert) {
@@ -244,6 +259,11 @@ export function AlertsPanel() {
                           />
                           <p className="mt-1.5 text-sm font-medium">{a.title}</p>
                           {a.description && <p className="mt-0.5 break-words text-xs text-muted-foreground">{a.description}</p>}
+                          {(a.effect === "DETOUR" || a.detours.length > 0) && (
+                            <Button size="sm" variant="outline" className="mt-2 h-7 px-2 text-xs" disabled={busyId === key} onClick={() => setDrawing(a)}>
+                              <Route size={12} /> {detourLabel(a.detours)}
+                            </Button>
+                          )}
                           <div className="mt-2 flex flex-wrap items-center gap-2">
                             <Duration a={a} />
                             <div className="ml-auto flex items-center gap-2">
@@ -321,6 +341,8 @@ export function AlertsPanel() {
             ) : (
               <NewAlertForm
                 refs={data?.refs ?? []}
+                routes={lines}
+                stops={stops}
                 onCreated={async () => {
                   await load()
                   setTab("active")
@@ -328,6 +350,9 @@ export function AlertsPanel() {
               />
             )}
           </div>
+          {drawing && (
+            <DetourEditor open onClose={() => setDrawing(null)} lineRefs={drawing.lineRefs} lines={lines} stops={stops} initial={drawing.detours} onSave={(d) => saveDetours(drawing.id, d)} />
+          )}
         </DialogContent>
       </Dialog>
 
@@ -347,6 +372,12 @@ export function AlertsPanel() {
       </AlertDialog>
     </>
   )
+}
+
+function detourLabel(detours: Detour[]): string {
+  if (detours.length === 0) return "Dibujar el desvío"
+  const stops = detours.reduce((n, d) => n + d.stops.length, 0)
+  return `Desvío dibujado${detours.length > 1 ? ` (${detours.length})` : ""}${stops > 0 ? ` · ${stops} ${stops === 1 ? "parada temporal" : "paradas temporales"}` : ""}`
 }
 
 // ── formulario de alta ──────────────────────────────────────────────────
@@ -430,7 +461,9 @@ function LineChips({
   )
 }
 
-function NewAlertForm({ refs, onCreated }: { refs: string[]; onCreated: () => void | Promise<void> }) {
+function NewAlertForm({ refs, routes, stops, onCreated }: { refs: string[]; routes: DetourLine[]; stops: Stop[]; onCreated: () => void | Promise<void> }) {
+  const [detours, setDetours] = useState<Detour[]>([])
+  const [drawing, setDrawing] = useState(false)
   const [lines, setLines] = useState<string[]>([])
   const [lineInput, setLineInput] = useState("")
   const [lineError, setLineError] = useState<string | null>(null)
@@ -476,15 +509,18 @@ function NewAlertForm({ refs, onCreated }: { refs: string[]; onCreated: () => vo
     if (!canSend) return
     setBusy(true)
     setError(null)
+    // El desvío vale solo para las líneas que quedaron en la alerta.
+    const drawn = effect !== "DETOUR" ? [] : detours.map((d) => ({ ...d, ramales: d.ramales.filter((r) => lines.includes(r.line)) })).filter((d) => d.ramales.length > 0)
     try {
       const res = await fetch("/api/admin/service-alerts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lineRefs: lines, effect, cause, title: title.trim(), description: description.trim(), endsAt: endsAt ? endsAt.toISOString() : null }),
+        body: JSON.stringify({ lineRefs: lines, effect, cause, title: title.trim(), description: description.trim(), endsAt: endsAt ? endsAt.toISOString() : null, detours: drawn }),
       })
       const b = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(b.error || `Error ${res.status}`)
       setLines([])
+      setDetours([])
       setTitle("")
       setDescription("")
       await onCreated()
@@ -544,6 +580,16 @@ function NewAlertForm({ refs, onCreated }: { refs: string[]; onCreated: () => vo
           <SelectMenu id="al-cause" value={cause} onChange={(v) => setCause(v as Cause)} options={CAUSES.map((o) => ({ value: o.value, label: o.label }))} />
         </div>
       </div>
+
+      {effect === "DETOUR" && (
+        <div>
+          <span className={label}>Recorrido y paradas del desvío (opcional)</span>
+          <Button type="button" size="sm" variant="outline" disabled={lines.length === 0} title={lines.length === 0 ? "Elegí primero las líneas" : undefined} onClick={() => setDrawing(true)}>
+            <Route size={13} /> {detourLabel(detours)}
+          </Button>
+          {drawing && <DetourEditor open onClose={() => setDrawing(false)} lineRefs={lines} lines={routes} stops={stops} initial={detours} onSave={setDetours} />}
+        </div>
+      )}
 
       <div>
         <label className={label} htmlFor="al-title">Título (lo que ve la gente)</label>

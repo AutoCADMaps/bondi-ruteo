@@ -20,13 +20,24 @@ import { Checkbox, CheckboxLabel, RadioLabel } from "@/components/ui/checkbox"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { ReportsPanel } from "@/components/admin/reports-panel"
 import { AlertsPanel } from "@/components/admin/alerts-panel"
-import { StopStreetView } from "@/components/admin/stop-street-view"
-import { MindMapIconPicker } from "@/components/admin/mind-map-icon-picker"
+import { StopDialog } from "@/components/admin/stop-dialog"
 import { LineZonesDialog } from "@/components/admin/line-zones-dialog"
 import { MindMapDialog } from "@/components/admin/mindmap-dialog"
 import { StopSearchPanel } from "@/components/admin/stop-search-panel"
 import { EditableToolbar } from "@/components/admin/editable-toolbar"
-import { CheckToggle } from "@/components/ui/check-toggle"
+import { linkedGroup, linkPatches, ramalBase, type LinkField } from "@/lib/ramal-unify"
+import {
+  STOP_STATUS_COLORS,
+  findStopPassages,
+  nearestPoint,
+  readableTextColor,
+  sidePassage,
+  stopIcons,
+  type Stop,
+  type StopLineRef,
+  type StopStatus,
+} from "@/lib/admin-stops"
+import { compareByRef, compareRefValues } from "@/lib/ref-sort"
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
@@ -178,75 +189,22 @@ interface CustomLine {
   // aparece en la página pública ni se descarga, sin perder el trabajo por
   // si vuelve a entrar en servicio más adelante.
   discontinued?: boolean
+  // Fraccionado: ids de los ramales de los que este hace solo una parte (uno
+  // por ramal, ida o vuelta). Vale para la ida y la vuelta. Va por id y no por
+  // ref para que no se rompa al cambiarle el ref a un ramal.
+  fractionOf?: string[]
+  // Unificado: ids de ramales que cuentan como el mismo que este para los
+  // colectivos en vivo y el esquema (ver lib/ramal-unify.ts).
+  unifiedWith?: string[]
+  // Unido: ids de ramales que con este forman un solo recorrido; cuentan como
+  // uno y se dibujan juntos en la página (ver lib/ramal-unify.ts).
+  joinedWith?: string[]
 
   folderId?: string | null
 
 }
 
 
-
-interface StopLineRef {
-  ramalRef: string
-  // Índice dentro de "points" del ramal donde está esta parada, usado para
-  // ordenarla a lo largo del recorrido. Puede haber más de una entrada con
-  // el mismo ramalRef cuando el ramal pasa dos veces por la misma parada.
-  order: number
-}
-
-// Estado de confianza de la parada, mostrado como color del pin:
-// violeta = confirmada (se sabe que existe y se usa), amarillo = duda /
-// no se sabe bien a qué línea pertenece, rojo = inventada (todavía no
-// confirmada en la realidad), negro = en desuso.
-type StopStatus = "confirmed" | "userConfirmed" | "unsure" | "invented" | "unused"
-
-interface Stop {
-  id: string
-  lat: number
-  lng: number
-  name: string
-  lines: StopLineRef[]
-  status?: StopStatus
-  // Nota temporal a mano (ej. "para acá la 218", "falta mapear la X") —
-  // no tiene efecto en la app pública, es solo recordatorio para el editor.
-  note?: string
-  // Descripción pública: aclaraciones que SÍ se ven en la página (en el
-  // cartel de la parada y en la lista de paradas del ramal).
-  description?: string
-  // Marca la parada para el mapa mental (categoría reservada; se usa más adelante).
-  mindMap?: boolean
-  // Símbolo elegido a mano para el mapa mental (ver lib/mind-map-icons.ts).
-  // Vacío = automático, según el comienzo del nombre.
-  mindMapIcon?: string
-  // Varios símbolos elegidos a mano, en orden (manda sobre mindMapIcon).
-  mindMapIcons?: string[]
-  // Nombre alternativo para el mapa mental (vacío = el nombre real).
-  mindMapName?: string
-  // Líneas (ref) en cuyo mapa mental aparece la parada cuando la comparten
-  // varias. Vacío o ausente = en todas.
-  mindMapLines?: string[]
-  // Parada del sistema Metrobús (carril exclusivo).
-  metrobus?: boolean
-  // Dársena (número, letra o texto corto, ej. "12" o "A - B"). Vacío = no es
-  // una dársena. Por ahora queda solo en Ruteo: no se publica en la página.
-  darsena?: string
-}
-
-// Símbolos elegidos a mano de una parada: la lista nueva o, si es de antes,
-// el único que tenía.
-function stopIcons(stop: { mindMapIcon?: string; mindMapIcons?: string[] }): string[] {
-  if (Array.isArray(stop.mindMapIcons) && stop.mindMapIcons.length > 0) return stop.mindMapIcons
-  return stop.mindMapIcon ? [stop.mindMapIcon] : []
-}
-
-// Texto negro o blanco, el que mejor se lee sobre el color de fondo dado
-// (las líneas amarillas con texto blanco no se leen).
-function readableTextColor(hex: string): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec((hex || "").trim())
-  if (!m) return "#fff"
-  const n = parseInt(m[1], 16)
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
-  return (r * 299 + g * 587 + b * 114) / 1000 > 160 ? "#111" : "#fff"
-}
 
 interface StopBadge { ref: string; color: string }
 
@@ -281,22 +239,6 @@ function makeStopTooltipContent(name: string, badges: StopBadge[], activeRef: st
     wrap.appendChild(chips)
   }
   return wrap
-}
-
-const STOP_STATUS_COLORS: Record<StopStatus, string> = {
-  confirmed: "#8b5cf6",
-  userConfirmed: "#2dd4bf",
-  unsure: "#eab308",
-  invented: "#ef4444",
-  unused: "#111111",
-}
-
-const STOP_STATUS_LABELS: Record<StopStatus, string> = {
-  confirmed: "Confirmada",
-  userConfirmed: "Confirmada por un usuario",
-  unsure: "Duda / no sé la línea",
-  invented: "Inventada",
-  unused: "En desuso",
 }
 
 interface LineFolder {
@@ -438,35 +380,6 @@ function clusterStopsByProximity(group: Stop[]): Stop[][] {
   }
   return [...clusters.values()]
 }
-
-function compareByRef(a: CustomLine, b: CustomLine): number {
-
-  const aNum = Number(a.ref)
-
-  const bNum = Number(b.ref)
-
-  if (a.ref.trim() !== "" && b.ref.trim() !== "" && !Number.isNaN(aNum) && !Number.isNaN(bNum)) {
-
-    return aNum - bNum
-
-  }
-
-  return a.ref.localeCompare(b.ref, "es", { numeric: true })
-
-}
-
-// Mismo criterio que compareByRef pero para strings sueltos (ej. las
-// opciones del selector de filtro por línea, que no son CustomLine).
-function compareRefValues(a: string, b: string): number {
-  const aNum = Number(a)
-  const bNum = Number(b)
-  if (a.trim() !== "" && b.trim() !== "" && !Number.isNaN(aNum) && !Number.isNaN(bNum)) {
-    return aNum - bNum
-  }
-  return a.localeCompare(b, "es", { numeric: true })
-}
-
-
 
 interface OsmAlert {
 
@@ -956,6 +869,15 @@ export function LineEditor() {
   const [ref, setRef] = useState("")
 
   const [ramalRef, setRamalRef] = useState("")
+  // Botón "Fraccionado": si está prendido, y de qué ramales (ids).
+  const [isFraction, setIsFraction] = useState(false)
+  const [fractionIds, setFractionIds] = useState<string[]>([])
+  // Botón "Unificar": si está prendido, y con qué ramales (ids).
+  const [isUnified, setIsUnified] = useState(false)
+  const [unifiedIds, setUnifiedIds] = useState<string[]>([])
+  // Botón "Unir": si está prendido, y con qué ramales (ids).
+  const [isJoined, setIsJoined] = useState(false)
+  const [joinedIds, setJoinedIds] = useState<string[]>([])
 
   const [name, setName] = useState("")
 
@@ -1031,17 +953,6 @@ export function LineEditor() {
 
   const [stopToDelete, setStopToDelete] = useState<Stop | null>(null)
 
-  const [stopNameDraft, setStopNameDraft] = useState("")
-
-  const [stopNoteDraft, setStopNoteDraft] = useState("")
-  const [stopDescriptionDraft, setStopDescriptionDraft] = useState("")
-  const [stopMindMapDraft, setStopMindMapDraft] = useState(false)
-  const [stopMindMapIconsDraft, setStopMindMapIconsDraft] = useState<string[]>([])
-  const [stopMetrobusDraft, setStopMetrobusDraft] = useState(false)
-  const [stopIsDarsenaDraft, setStopIsDarsenaDraft] = useState(false)
-  const [stopDarsenaDraft, setStopDarsenaDraft] = useState("")
-  const [stopMindMapNameDraft, setStopMindMapNameDraft] = useState("")
-  const [stopMindMapLinesDraft, setStopMindMapLinesDraft] = useState<string[]>([])
   // Selección múltiple de paradas (Shift + click sobre el pin) para asignarlas
   // todas juntas a un ramal.
   const [multiSelectedIds, setMultiSelectedIds] = useState<Set<string>>(new Set())
@@ -1064,14 +975,6 @@ export function LineEditor() {
   // porque van en esos ramales.
   const [bulkForce, setBulkForce] = useState(true)
   const [bulkSummary, setBulkSummary] = useState<string | null>(null)
-
-  const [stopStatusDraft, setStopStatusDraft] = useState<StopStatus>("confirmed")
-
-  // Por ramalRef: si está tildado y, si el ramal pasa más de una vez cerca
-  // de la parada, cuál de las pasadas (o ambas) se usa.
-  const [stopAssignDraft, setStopAssignDraft] = useState<
-    Record<string, { checked: boolean; choice: "first" | "second" | "both" }>
-  >({})
 
   // Diálogo liviano para tocar solo ref/ref de ramal/nombre/color de una
   // línea sin disparar loadLineIntoEditor (que arma el grafo de calles y
@@ -1381,6 +1284,14 @@ export function LineEditor() {
   // termine el primer load.
   useEffect(() => {
     if (!linesHydratedRef.current) return
+    // Con todos los ramales cargados el texto pasa largo los ~5 MB que admite
+    // localStorage: armarlo tardaba más de un segundo por cada cambio y nunca se
+    // llegaba a guardar. En ese caso no se intenta y se lee siempre del servidor.
+    const points = lines.reduce((n, l) => n + l.points.length, 0)
+    if (points > 150_000) {
+      try { localStorage.removeItem(ADMIN_CACHE_KEYS.lines) } catch {}
+      return
+    }
     writeAdminCache(ADMIN_CACHE_KEYS.lines, lines)
   }, [lines])
 
@@ -1637,6 +1548,18 @@ export function LineEditor() {
         .filter((l) => (l.ramalRef ?? "").trim() !== "")
         .map((l) => `${(l.ramalRef ?? "").trim()}\t${l.ref}\t${l.color}\t${l.visible !== false ? 1 : 0}`)
         .join("\n"),
+    [lines]
+  )
+  // Se rehacen solo cuando cambian las líneas, no en cada redibujo.
+  const lineFilterOptions = useMemo(
+    () => [
+      { value: "", label: "Todas las carpetas (sin filtro)" },
+      ...[...new Set(lines.map((l) => l.ref).filter(Boolean))].sort(compareRefValues).map((r) => ({ value: r, label: `Línea ${r}` })),
+    ],
+    [lines]
+  )
+  const zoneLines = useMemo(
+    () => lines.map((l) => ({ ref: l.ref, color: l.color, discontinued: l.discontinued, points: l.points })),
     [lines]
   )
   const stopGlyphColor = resolvedTheme === "dark" ? "white" : "black"
@@ -2070,88 +1993,6 @@ export function LineEditor() {
     setMultiSelectedIds(new Set())
   }
 
-    // Busca en el trazado de un ramal todas las "pasadas" cerca de una
-  // parada: agrupa los índices de puntos dentro de un radio corto (una
-  // pasada real cruza varios puntos seguidos) y se queda con el más
-  // cercano de cada grupo. Si el ramal pasa dos veces por la misma
-  // parada (recorrido con loop, ida/vuelta que comparten calle), esto
-  // devuelve dos índices en vez de uno.
-  function findStopPassages(stop: { lat: number; lng: number }, ramal: CustomLine): number[] {
-    const THRESHOLD_KM = 0.04
-    const hits: number[] = []
-    ramal.points.forEach((p, i) => {
-      if (haversineKm(stop.lat, stop.lng, p.lat, p.lon) <= THRESHOLD_KM) hits.push(i)
-    })
-    // También cuenta la cercanía al TRAMO entre dos puntos, no solo a los
-    // puntos: en una calle recta con puntos separados, una parada en el medio
-    // quedaba a más de 40 m de cualquier punto aunque estuviera sobre la línea.
-    // En ese caso cuenta el punto del tramo más cercano a la parada.
-    const kmPerDegLat = 111.32
-    const kmPerDegLng = 111.32 * Math.cos((stop.lat * Math.PI) / 180)
-    for (let i = 0; i < ramal.points.length - 1; i++) {
-      const a = ramal.points[i]
-      const b = ramal.points[i + 1]
-      const ax = (a.lon - stop.lng) * kmPerDegLng, ay = (a.lat - stop.lat) * kmPerDegLat
-      const bx = (b.lon - stop.lng) * kmPerDegLng, by = (b.lat - stop.lat) * kmPerDegLat
-      const dx = bx - ax, dy = by - ay
-      const len2 = dx * dx + dy * dy
-      if (len2 === 0) continue
-      const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2))
-      if (Math.hypot(ax + t * dx, ay + t * dy) > THRESHOLD_KM) continue
-      const closer = haversineKm(stop.lat, stop.lng, a.lat, a.lon) <= haversineKm(stop.lat, stop.lng, b.lat, b.lon) ? i : i + 1
-      if (!hits.includes(closer)) hits.push(closer)
-    }
-    hits.sort((x, y) => x - y)
-    if (hits.length === 0) return []
-    const groups: number[][] = [[hits[0]]]
-    for (let i = 1; i < hits.length; i++) {
-      if (hits[i] - hits[i - 1] <= 5) groups[groups.length - 1].push(hits[i])
-      else groups.push([hits[i]])
-    }
-    return groups.map((g) =>
-      g.reduce((best, idx) => {
-        const p = ramal.points[idx]
-        const bp = ramal.points[best]
-        return haversineKm(stop.lat, stop.lng, p.lat, p.lon) < haversineKm(stop.lat, stop.lng, bp.lat, bp.lon) ? idx : best
-      }, g[0])
-    )
-  }
-
-  // Cuando el ramal pasa dos veces por el mismo lugar (va por una calle, da la
-  // vuelta y vuelve por la misma), dice a cuál de las dos pasadas corresponde
-  // la parada según la vereda: los colectivos paran a la derecha del sentido
-  // de marcha. Devuelve 0 (1ª pasada), 1 (2ª) o null si no se puede saber
-  // (queda a la derecha de las dos, o de ninguna).
-  function sidePassage(stop: { lat: number; lng: number }, ramal: CustomLine, passages: number[]): 0 | 1 | null {
-    const onRight = passages.slice(0, 2).map((idx) => {
-      const a = ramal.points[Math.max(0, idx - 2)]
-      const b = ramal.points[Math.min(ramal.points.length - 1, idx + 2)]
-      const p = ramal.points[idx]
-      const k = Math.cos((p.lat * Math.PI) / 180)
-      const dx = (b.lon - a.lon) * k
-      const dy = b.lat - a.lat
-      const sx = (stop.lng - p.lon) * k
-      const sy = stop.lat - p.lat
-      // Producto cruz: negativo = la parada está a la derecha del sentido de marcha.
-      return dx * sy - dy * sx < 0
-    })
-    if (onRight.length < 2 || onRight[0] === onRight[1]) return null
-    return onRight[0] ? 0 : 1
-  }
-
-  // Punto del trazado más cercano a la parada, sin importar a qué distancia
-  // esté. Sirve para asignar a mano una parada que findStopPassages no
-  // reconoce como cercana (el radio de 40 m a veces se queda corto).
-  function nearestPoint(stop: { lat: number; lng: number }, ramal: CustomLine): number | null {
-    let best: number | null = null
-    let bestKm = Infinity
-    ramal.points.forEach((p, i) => {
-      const d = haversineKm(stop.lat, stop.lng, p.lat, p.lon)
-      if (d < bestKm) { bestKm = d; best = i }
-    })
-    return best
-  }
-
   // Centra el mapa en una parada del buscador y la marca con un aro. Prende las
   // paradas si estaban ocultas y se acerca lo suficiente para ver su pin.
   function focusStopOnMap(id: string) {
@@ -2172,39 +2013,10 @@ export function LineEditor() {
     searchRingRef.current = null
   }
 
+  // Los campos los maneja la ventana (stop-dialog.tsx), no este componente: así
+  // escribir en ella no redibuja todo el editor.
   function openStopDialog(stop: Stop) {
     setSelectedStop(stop)
-    setStopNameDraft(stop.name)
-    setStopNoteDraft(stop.note ?? "")
-    setStopDescriptionDraft(stop.description ?? "")
-    setStopMindMapDraft(!!stop.mindMap)
-    setStopMindMapIconsDraft(stopIcons(stop))
-    setStopMetrobusDraft(!!stop.metrobus)
-    setStopIsDarsenaDraft(!!stop.darsena)
-    setStopDarsenaDraft(stop.darsena ?? "")
-    setStopMindMapNameDraft(stop.mindMapName ?? "")
-    setStopMindMapLinesDraft(stop.mindMapLines ?? [])
-    setStopStatusDraft(stop.status ?? "confirmed")
-    const draft: Record<string, { checked: boolean; choice: "first" | "second" | "both" }> = {}
-    for (const l of stop.lines) {
-      const existing = draft[l.ramalRef]
-      if (existing) {
-        existing.choice = "both"
-        continue
-      }
-      // El "order" guardado es el índice de punto real de esa pasada — hay
-      // que comparar contra findStopPassages para saber si es la primera o
-      // la segunda, en vez de asumir "first" siempre (si no, al reabrir el
-      // diálogo una parada guardada como 2ª pasada se mostraba como 1ª).
-      let choice: "first" | "second" | "both" = "first"
-      const ramal = lines.find((r) => (r.ramalRef ?? "") === l.ramalRef)
-      if (ramal) {
-        const passages = findStopPassages(stop, ramal)
-        if (passages.length > 1 && passages[1] === l.order) choice = "second"
-      }
-      draft[l.ramalRef] = { checked: true, choice }
-    }
-    setStopAssignDraft(draft)
   }
 
   // Desvincula una parada de un ramal (solo esa pasada, si pasa dos veces).
@@ -2219,78 +2031,7 @@ export function LineEditor() {
     setDirtyStopIds((prev) => new Set(prev).add(stopId))
   }
 
-  function toggleStopAssign(ramalRef: string, checked: boolean) {
-    // Al tildar un ramal que pasa dos veces, la pasada sale de la vereda de la
-    // parada (se puede cambiar a mano en el desplegable).
-    let auto: "first" | "second" = "first"
-    const ramal = lines.find((l) => (l.ramalRef ?? "").trim() === ramalRef)
-    if (checked && selectedStop && ramal) {
-      const passages = findStopPassages(selectedStop, ramal)
-      if (passages.length > 1 && sidePassage(selectedStop, ramal, passages) === 1) auto = "second"
-    }
-    setStopAssignDraft((prev) => ({
-      ...prev,
-      [ramalRef]: { checked, choice: prev[ramalRef]?.choice ?? auto },
-    }))
-  }
-
-  function setStopAssignChoice(ramalRef: string, choice: "first" | "second" | "both") {
-    setStopAssignDraft((prev) => ({ ...prev, [ramalRef]: { checked: true, choice } }))
-  }
-
-  function saveStopAssign() {
-    if (!selectedStop) return
-    const newLines: StopLineRef[] = []
-    for (const [ramalRef, sel] of Object.entries(stopAssignDraft)) {
-      if (!sel.checked) continue
-      const ramal = lines.find((l) => (l.ramalRef ?? "") === ramalRef)
-      if (!ramal) continue
-      let passages = findStopPassages(selectedStop, ramal)
-      if (passages.length === 0) {
-        // Asignación a mano: la parada no está cerca del trazado según el
-        // cálculo. Si ya estaba asignada se respeta tal cual; si es nueva, va
-        // al punto más cercano del recorrido.
-        const kept = selectedStop.lines.filter((x) => x.ramalRef === ramalRef)
-        if (kept.length > 0) {
-          for (const x of kept) newLines.push({ ramalRef, order: x.order })
-          continue
-        }
-        const np = nearestPoint(selectedStop, ramal)
-        if (np === null) continue
-        passages = [np]
-      }
-      if (sel.choice === "both" && passages.length > 1) {
-        newLines.push({ ramalRef, order: passages[0] }, { ramalRef, order: passages[1] })
-      } else if (sel.choice === "second" && passages.length > 1) {
-        newLines.push({ ramalRef, order: passages[1] })
-      } else {
-        newLines.push({ ramalRef, order: passages[0] })
-      }
-    }
-
-    // Líneas que siguen usando la parada; si la elección cubre a todas (o a
-    // ninguna) no hace falta guardarla: vale para todas.
-    const refsNow = new Set(
-      newLines.map((nl) => lines.find((r) => (r.ramalRef ?? "") === nl.ramalRef)?.ref).filter((r): r is string => !!r),
-    )
-    let mindMapLines = stopMindMapDraft ? stopMindMapLinesDraft.filter((r) => refsNow.has(r)) : []
-    if (mindMapLines.length >= refsNow.size) mindMapLines = []
-
-    const updated: Stop = {
-      ...selectedStop,
-      name: stopNameDraft.trim(),
-      lines: newLines,
-      note: stopNoteDraft,
-      description: stopDescriptionDraft.trim(),
-      mindMap: stopMindMapDraft,
-      mindMapIcon: stopMindMapDraft ? stopMindMapIconsDraft[0] ?? "" : "",
-      mindMapIcons: stopMindMapDraft ? stopMindMapIconsDraft : [],
-      metrobus: stopMetrobusDraft,
-      darsena: stopIsDarsenaDraft ? stopDarsenaDraft.trim() : "",
-      mindMapName: stopMindMapDraft ? stopMindMapNameDraft.trim() : "",
-      mindMapLines,
-      status: stopStatusDraft,
-    }
+  function saveStop(updated: Stop) {
     setStops((prev) => prev.map((s) => (s.id === updated.id ? updated : s)))
     setDirtyStopIds((prev) => new Set(prev).add(updated.id))
     setNewlyCreatedStopId(null)
@@ -3914,6 +3655,24 @@ export function LineEditor() {
 
 
 
+  // Los demás ramales de la línea que se edita, para "Fraccionado", "Unificar" y "Unir":
+  // uno por ramal (ida y vuelta juntas), sin el propio ni los descontinuados
+  // (salvo los que ya estén elegidos, "keep").
+  function ramalOptions(keep: string[] = []) {
+    const own = ramalBase(ramalRef)
+    const groups = new Map<string, CustomLine[]>()
+    for (const l of [...lines].sort(compareByRef)) {
+      const base = ramalBase(l.ramalRef)
+      if (l.ref !== ref.trim() || !base || base === own || l.id === editingId || (l.discontinued && !keep.includes(l.id))) continue
+      if (!groups.has(base)) groups.set(base, [])
+      groups.get(base)!.push(l)
+    }
+    return [...groups.values()].map((ls) => {
+      const ida = ls.find((l) => !(l.ramalRef ?? "").trim().endsWith(".")) ?? ls[0]
+      return { id: ida.id, name: (ida.name.trim() || "(sin nombre)") + (ida.discontinued ? " (descontinuado)" : ""), ids: ls.map((l) => l.id) }
+    })
+  }
+
   function startNew() {
 
     clearDrawing()
@@ -3927,6 +3686,13 @@ export function LineEditor() {
     setName("")
 
     setColor("#3b82f6")
+
+    setIsFraction(false)
+    setFractionIds([])
+    setIsUnified(false)
+    setUnifiedIds([])
+    setIsJoined(false)
+    setJoinedIds([])
 
     setSaveError(null)
 
@@ -3945,6 +3711,26 @@ export function LineEditor() {
     setName(line.name)
 
     setColor(line.color)
+
+    // Vale lo marcado en la ida o en la vuelta.
+    const fractionBase = ramalBase(line.ramalRef)
+    const siblings = lines.filter((l) => l.id === line.id || (fractionBase !== "" && l.ref === line.ref && ramalBase(l.ramalRef) === fractionBase))
+    const fraction = [...new Set(siblings.flatMap((l) => l.fractionOf ?? []))]
+    setIsFraction(fraction.length > 0)
+    setFractionIds(fraction)
+
+    // La relación vale para los dos lados: se ve igual abriendo cualquiera.
+    const linkedIds = (field: LinkField) => {
+      if (fractionBase === "") return []
+      const group = linkedGroup(field, lines, line.ref, fractionBase)
+      return lines.filter((l) => l.ref === line.ref && ramalBase(l.ramalRef) !== fractionBase && group.has(ramalBase(l.ramalRef))).map((l) => l.id)
+    }
+    const unified = linkedIds("unifiedWith")
+    setIsUnified(unified.length > 0)
+    setUnifiedIds(unified)
+    const joined = linkedIds("joinedWith")
+    setIsJoined(joined.length > 0)
+    setJoinedIds(joined)
 
     setWaypointNodeKeys([]) // no se puede reconstruir el camino sin el grafo de esa zona
 
@@ -3991,6 +3777,37 @@ export function LineEditor() {
 
     }
 
+    // De los elegidos, solo los que siguen siendo ramales de esta línea.
+    const fractionOf = isFraction ? ramalOptions().filter((o) => o.ids.some((id) => fractionIds.includes(id))).map((o) => o.id) : []
+
+    if (isFraction && fractionOf.length === 0) {
+
+      setSaveError("Elegí de qué ramal es fraccionado, o apagá el botón \"Fraccionado\"")
+
+      return
+
+    }
+
+    const chosen = (ids: string[]) => ramalOptions(ids).filter((o) => o.ids.some((id) => ids.includes(id))).map((o) => o.id)
+    const unifiedWith = isUnified ? chosen(unifiedIds) : []
+    const joinedWith = isJoined ? chosen(joinedIds) : []
+
+    if (isJoined && joinedWith.length === 0) {
+
+      setSaveError("Elegí con qué ramales se une, o apagá el botón \"Unir\"")
+
+      return
+
+    }
+
+    if (isUnified && unifiedWith.length === 0) {
+
+      setSaveError("Elegí con qué ramal se unifica, o apagá el botón \"Unificar\"")
+
+      return
+
+    }
+
     setSaving(true)
 
     setSaveError(null)
@@ -3999,7 +3816,7 @@ export function LineEditor() {
 
       const points = path.map(([lat, lon]) => ({ lat, lon }))
 
-      const body = { ref: ref.trim(), ramalRef: ramalRef.trim(), name: name.trim(), color, points }
+      const body = { ref: ref.trim(), ramalRef: ramalRef.trim(), name: name.trim(), color, points, fractionOf, unifiedWith, joinedWith }
 
       const res = await fetch(editingId ? `/api/admin/custom-lines/${editingId}` : "/api/admin/custom-lines", {
 
@@ -4019,7 +3836,23 @@ export function LineEditor() {
       // releer toda la colección — evita ~200 lecturas de Firestore por
       // cada guardado (ver PUT/POST en app/api/admin/custom-lines).
       if (editingId) {
-        setLines((prev) => prev.map((l) => (l.id === editingId ? { ...l, ...body } : l)))
+        const base = ramalBase(body.ramalRef)
+        setLines((prev) => {
+          // Los mismos cambios que hace el servidor en los demás ramales.
+          const saved = prev.map((l) => (l.id === editingId ? { ...l, ref: body.ref, ramalRef: body.ramalRef } : l))
+          const unify = new Map(linkPatches("unifiedWith", saved, body.ref, base, unifiedWith).map((p) => [p.id, p.ids]))
+          const join = new Map(linkPatches("joinedWith", saved, body.ref, base, joinedWith).map((p) => [p.id, p.ids]))
+          return saved.map((prevLine) => {
+            const l = {
+              ...prevLine,
+              ...(unify.has(prevLine.id) ? { unifiedWith: unify.get(prevLine.id) } : {}),
+              ...(join.has(prevLine.id) ? { joinedWith: join.get(prevLine.id) } : {}),
+            }
+            if (l.id === editingId) return { ...l, ...body }
+            // La ida y la vuelta comparten de qué ramal son fraccionado.
+            return base !== "" && l.ref === body.ref && ramalBase(l.ramalRef) === base ? { ...l, fractionOf } : l
+          })
+        })
       } else {
         setLines((prev) => [...prev, data])
       }
@@ -4284,7 +4117,7 @@ export function LineEditor() {
 
             {saveError && <p className="text-xs text-destructive">{saveError}</p>}
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
 
               <Button size="sm" onClick={saveLine} disabled={saving}>
 
@@ -4298,7 +4131,77 @@ export function LineEditor() {
 
               </Button>
 
+              <Button
+                size="sm"
+                variant={isFraction ? "default" : "outline"}
+                aria-pressed={isFraction}
+                title="Este ramal hace solo una parte de otro: sus colectivos en vivo aparecen en los dos"
+                onClick={() => setIsFraction((v) => !v)}
+              >
+                Fraccionado
+              </Button>
+
+              <Button
+                size="sm"
+                variant={isUnified ? "default" : "outline"}
+                aria-pressed={isUnified}
+                title="Este ramal es una variante chica de otro: sus colectivos en vivo cuentan como uno solo"
+                onClick={() => setIsUnified((v) => !v)}
+              >
+                Unificar
+              </Button>
+
+              <Button
+                size="sm"
+                variant={isJoined ? "default" : "outline"}
+                aria-pressed={isJoined}
+                title="Este ramal y otros son tramos de un mismo recorrido: cuentan como uno y se dibujan juntos en la página"
+                onClick={() => setIsJoined((v) => !v)}
+              >
+                Unir
+              </Button>
+
             </div>
+
+            {([
+              {
+                on: isFraction, title: "¿Fraccionado de qué ramal?", hint: "Podés elegir varios. Vale para la ida y la vuelta.",
+                options: ramalOptions(), ids: fractionIds, setIds: setFractionIds,
+              },
+              {
+                on: isUnified, title: "¿Unificar con qué ramal?", hint: "Van a contar como un solo ramal para los bondis en vivo. Vale para la ida y la vuelta.",
+                options: ramalOptions(unifiedIds), ids: unifiedIds, setIds: setUnifiedIds,
+              },
+              {
+                on: isJoined, title: "¿Unir con qué ramales?", hint: "Forman un solo recorrido: los bondis en vivo cuentan como uno y, al elegir uno, se dibujan atenuados los demás del mismo sentido (según tengan o no el punto al final del ref).",
+                options: ramalOptions(joinedIds), ids: joinedIds, setIds: setJoinedIds,
+              },
+            ]).filter((p) => p.on).map((p) => (
+              <div key={p.title} className="rounded-lg border p-2">
+                <p className="text-xs font-medium">{p.title}</p>
+                {!ref.trim() ? (
+                  <p className="mt-1 text-xs text-muted-foreground">Primero poné el ref de la línea.</p>
+                ) : p.options.length === 0 ? (
+                  <p className="mt-1 text-xs text-muted-foreground">La línea {ref.trim()} no tiene otros ramales.</p>
+                ) : (
+                  <>
+                    <p className="text-xs text-muted-foreground">{p.hint}</p>
+                    <div className="sidebar-scroll mt-1.5 flex max-h-48 flex-col gap-1.5 overflow-y-auto">
+                      {p.options.map((o) => (
+                        <CheckboxLabel
+                          key={o.id}
+                          className="w-full items-start text-xs"
+                          checked={o.ids.some((id) => p.ids.includes(id))}
+                          onCheckedChange={(on) => p.setIds((prev) => [...prev.filter((id) => !o.ids.includes(id)), ...(on ? [o.id] : [])])}
+                        >
+                          <span className="min-w-0 flex-1">{o.name}</span>
+                        </CheckboxLabel>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
 
           </div>
 
@@ -4424,7 +4327,7 @@ export function LineEditor() {
                   id: "alerts",
                   label: "Alertas",
                   node: (
-                    <AlertsPanel />
+                    <AlertsPanel lines={lines} stops={stops} />
                   ),
                 },
                 {
@@ -4510,10 +4413,7 @@ export function LineEditor() {
               size="sm"
               value={lineFilterRef}
               onChange={setLineFilterRef}
-              options={[
-                { value: "", label: "Todas las carpetas (sin filtro)" },
-                ...[...new Set(lines.map((l) => l.ref).filter(Boolean))].sort(compareRefValues).map((r) => ({ value: r, label: `Línea ${r}` })),
-              ]}
+              options={lineFilterOptions}
             />
             <button
               title="Partidos y localidades de la línea (la línea entera, no cada ramal)"
@@ -4849,7 +4749,7 @@ export function LineEditor() {
         open={zonesOpen}
         onOpenChange={setZonesOpen}
         initialRef={lineFilterRef}
-        allLines={lines.map((l) => ({ ref: l.ref, color: l.color, discontinued: l.discontinued, points: l.points }))}
+        allLines={zoneLines}
       />
       <StopSearchPanel
         open={stopSearchOpen}
@@ -4983,221 +4883,16 @@ export function LineEditor() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={selectedStop !== null} onOpenChange={(open) => !open && closeStopDialog()}>
-        {/* Alto máximo de la pantalla: el cuerpo se desplaza y el pie (Guardar /
-            Cancelar / Borrar) queda siempre a la vista. */}
-        <DialogContent className="max-h-[92vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>Editar parada</DialogTitle>
-            <DialogDescription>Cambiá el nombre, el estado o los ramales asignados a esta parada.</DialogDescription>
-          </DialogHeader>
-          <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto pr-1">
-          <Input
-            placeholder="Nombre de la parada (ej. Estación Temperley)"
-            value={stopNameDraft}
-            onChange={(e) => setStopNameDraft(e.target.value)}
-            autoFocus
-          />
-          <div className="flex items-center gap-2 mt-2">
-            {(Object.keys(STOP_STATUS_COLORS) as StopStatus[]).map((status) => (
-              <button
-                key={status}
-                type="button"
-                title={STOP_STATUS_LABELS[status]}
-                onClick={() => setStopStatusDraft(status)}
-                className="flex items-center justify-center rounded-full transition-transform"
-                style={{
-                  width: 22,
-                  height: 22,
-                  backgroundColor: STOP_STATUS_COLORS[status],
-                  border: stopStatusDraft === status ? "2px solid var(--foreground)" : "2px solid transparent",
-                  transform: stopStatusDraft === status ? "scale(1.1)" : undefined,
-                }}
-              />
-            ))}
-            <span className="text-xs text-muted-foreground">{STOP_STATUS_LABELS[stopStatusDraft]}</span>
-          </div>
-          <textarea
-            placeholder="Descripción pública (aclaraciones que se ven en la página; ej: solo de lunes a viernes, parada sobre la colectora)"
-            className="w-full text-xs border rounded px-2 py-1.5 mt-2 bg-background resize-none"
-            rows={2}
-            maxLength={300}
-            value={stopDescriptionDraft}
-            onChange={(e) => setStopDescriptionDraft(e.target.value)}
-          />
-          <textarea
-            placeholder="Nota temporal (ej: acá para la 218, todavía no la mapeé) — solo para vos, no sale en la app pública"
-            className="w-full text-xs border rounded px-2 py-1.5 mt-2 bg-background resize-none"
-            rows={2}
-            value={stopNoteDraft}
-            onChange={(e) => setStopNoteDraft(e.target.value)}
-          />
-          <div className="mt-2 flex flex-wrap gap-2">
-            <CheckToggle checked={stopMetrobusDraft} onChange={setStopMetrobusDraft}>Metrobús</CheckToggle>
-            <CheckToggle checked={stopMindMapDraft} onChange={setStopMindMapDraft}>Mapa mental</CheckToggle>
-            <CheckToggle checked={stopIsDarsenaDraft} onChange={setStopIsDarsenaDraft}>Dársena</CheckToggle>
-          </div>
-          {stopIsDarsenaDraft && (
-            <Input
-              className="mt-2 h-8 text-xs"
-              placeholder="Número o letra de dársena (ej: 12, A, 3 a 5)"
-              aria-label="Número o letra de dársena"
-              maxLength={60}
-              value={stopDarsenaDraft}
-              onChange={(e) => setStopDarsenaDraft(e.target.value)}
-            />
-          )}
-          {stopMindMapDraft && (
-            <Input
-              className="mt-2 h-8 text-xs"
-              placeholder={`Nombre en el mapa mental (opcional; vacío = "${stopNameDraft.trim() || "el mismo"}")`}
-              value={stopMindMapNameDraft}
-              onChange={(e) => setStopMindMapNameDraft(e.target.value)}
-            />
-          )}
-          {stopMindMapDraft && (
-            <MindMapIconPicker
-              stopName={stopNameDraft}
-              value={stopMindMapIconsDraft}
-              onChange={setStopMindMapIconsDraft}
-            />
-          )}
-          {stopMindMapDraft && (() => {
-            // Líneas (no ramales) que usan la parada, según los ramales tildados abajo.
-            const used = new Map<string, string>()
-            for (const [ramalRef, sel] of Object.entries(stopAssignDraft)) {
-              if (!sel.checked) continue
-              const l = lines.find((x) => (x.ramalRef ?? "") === ramalRef)
-              if (l && !used.has(l.ref)) used.set(l.ref, l.color)
-            }
-            if (used.size < 2) return null
-            const picked = stopMindMapLinesDraft.filter((r) => used.has(r))
-            const all = picked.length === 0 || picked.length >= used.size
-            const toggle = (ref: string) => {
-              const next = picked.includes(ref) ? picked.filter((r) => r !== ref) : [...picked, ref]
-              setStopMindMapLinesDraft(next.length >= used.size ? [] : next)
-            }
-            return (
-              <div className="mt-2 rounded border p-2">
-                <p className="text-xs text-muted-foreground">
-                  Esta parada la comparten varias líneas. Elegí en el mapa mental de cuáles aparece:
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setStopMindMapLinesDraft([])}
-                    className={"rounded-full border px-2.5 py-0.5 text-xs font-semibold " + (all ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
-                  >
-                    Todas
-                  </button>
-                  {[...used.entries()]
-                    .sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }))
-                    .map(([ref, color]) => {
-                      const on = !all && picked.includes(ref)
-                      return (
-                        <button
-                          key={ref}
-                          type="button"
-                          onClick={() => toggle(ref)}
-                          className={"rounded-full border px-2.5 py-0.5 text-xs font-semibold " + (on ? "" : "hover:bg-muted")}
-                          style={on ? { backgroundColor: color, color: readableTextColor(color), borderColor: color } : undefined}
-                        >
-                          {ref}
-                        </button>
-                      )
-                    })}
-                </div>
-              </div>
-            )
-          })()}
-          {selectedStop && <StopStreetView lat={selectedStop.lat} lng={selectedStop.lng} />}
-          <p className="text-xs text-muted-foreground mt-2">
-            Ramales visibles (apagá con el ojo los que no quieras ver acá):
-          </p>
-          <div className="sidebar-scroll max-h-[40vh] overflow-y-auto flex flex-col gap-1">
-            {lines
-              .filter((l) => l.visible !== false && (l.ramalRef ?? "").trim() !== "")
-              .map((l) => ({ line: l, passages: selectedStop ? findStopPassages(selectedStop, l) : [] }))
-              // Los ramales que sí pasan cerca de la parada van primero —
-              // son los candidatos reales, no hace falta scrollear entre
-              // los que "no pasa cerca" para encontrarlos.
-              .sort((a, b) => (b.passages.length > 0 ? 1 : 0) - (a.passages.length > 0 ? 1 : 0) || compareByRef(a.line, b.line))
-              .map(({ line: l, passages }) => {
-                const ramalRef = (l.ramalRef ?? "").trim()
-                const sel = stopAssignDraft[ramalRef]
-                return (
-                  <div
-                    key={l.id}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-xs transition-colors ${sel?.checked ? "bg-primary/10" : "hover:bg-muted/60"}`}
-                    onClick={(e) => {
-                      // Toda la fila tilda/destilda (salvo el selector de pasada).
-                      // La lista de pasadas se abre fuera de la fila, pero en
-                      // React el clic igual llega hasta acá: si el clic no fue
-                      // dentro de la fila, no se toca (antes elegir "Ambas"
-                      // destildaba el ramal).
-                      if (!e.currentTarget.contains(e.target as Node)) return
-                      if ((e.target as HTMLElement).closest('[role="checkbox"],[data-slot="dropdown-menu-trigger"],button')) return
-                      toggleStopAssign(ramalRef, !(sel?.checked ?? false))
-                    }}
-                  >
-                    <Checkbox
-                      checked={sel?.checked ?? false}
-                      onCheckedChange={(v) => toggleStopAssign(ramalRef, v)}
-                    />
-                    <span
-                      className="inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm"
-                      style={{ backgroundColor: l.color, minWidth: "2.5rem" }}
-                    >
-                      {l.ref}
-                    </span>
-                    <span className="text-muted-foreground truncate">{l.name}</span>
-                    {sel?.checked && passages.length > 1 && (
-                      <div className="ml-auto w-28 shrink-0">
-                        <SelectMenu
-                          size="sm"
-                          value={sel.choice}
-                          onChange={(v) => setStopAssignChoice(ramalRef, v as "first" | "second" | "both")}
-                          options={[
-                            { value: "first", label: "1ª pasada" },
-                            { value: "second", label: "2ª pasada" },
-                            { value: "both", label: "Ambas" },
-                          ]}
-                        />
-                      </div>
-                    )}
-                    {passages.length === 0 && (
-                      <span
-                        className={"ml-auto shrink-0 text-[10px] " + (sel?.checked ? "text-muted-foreground" : "text-destructive")}
-                        title="El cálculo no la ve cerca del trazado, pero podés asignarla igual: queda en el punto más cercano del recorrido."
-                      >
-                        {sel?.checked ? "asignada a mano" : "no pasa cerca"}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
-          </div>
-          </div>
-          <DialogFooter className="mt-2">
-            <Button
-              variant="outline"
-              className="mr-auto text-destructive"
-              onClick={() => {
-                if (selectedStop) setStopToDelete(selectedStop)
-                setSelectedStop(null)
-              }}
-            >
-              Borrar parada
-            </Button>
-            <Button variant="outline" onClick={closeStopDialog}>
-              Cancelar
-            </Button>
-            <Button onClick={saveStopAssign}>
-              Guardar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <StopDialog
+        stop={selectedStop}
+        lines={lines}
+        onSave={saveStop}
+        onClose={closeStopDialog}
+        onDelete={(stop) => {
+          setStopToDelete(stop)
+          setSelectedStop(null)
+        }}
+      />
 
       <AlertDialog open={stopToDelete !== null} onOpenChange={(open) => !open && setStopToDelete(null)}>
         <AlertDialogContent>

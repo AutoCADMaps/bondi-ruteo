@@ -10,6 +10,9 @@ function isValidPoints(points: unknown): points is LatLon[] {
   )
 }
 
+const isIdList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length <= 60 && v.every((x) => typeof x === "string" && x !== "")
+
 // Lee de local-data/ (no de Firebase) — ver lib/local-data.ts. Mismo
 // contrato de respuesta que antes, así el editor no necesita cambios.
 export async function GET() {
@@ -44,6 +47,9 @@ export async function POST(request: Request) {
     createdAt: now,
     updatedAt: now,
     ...(typeof body.ramalRef === "string" && body.ramalRef.trim() !== "" ? { ramalRef: body.ramalRef } : {}),
+    ...(isIdList(body.fractionOf) && body.fractionOf.length > 0 ? { fractionOf: body.fractionOf } : {}),
+    ...(isIdList(body.unifiedWith) && body.unifiedWith.length > 0 ? { unifiedWith: body.unifiedWith } : {}),
+    ...(isIdList(body.joinedWith) && body.joinedWith.length > 0 ? { joinedWith: body.joinedWith } : {}),
   })
   return NextResponse.json(line)
 }

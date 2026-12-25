@@ -17,7 +17,7 @@ import { fileURLToPath } from "url"
 const RUTEO = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const SITE = resolve(RUTEO, "..", "Página web 2")
 
-const LIB = ["mind-map.ts", "mind-map-source.ts", "mind-map-icons.ts", "ramal-utils.ts", "ramal-links.json", "ref-label.ts", "share-mind-map.ts"]
+const LIB = ["detours.ts", "mind-map.ts", "mind-map-source.ts", "mind-map-icons.ts", "ramal-utils.ts", "ramal-links.json", "ref-label.ts", "share-mind-map.ts"]
 const COMPONENTS = ["mind-map-view.tsx", "mind-map-icon.tsx", "report-ui.tsx"]
 
 const HEADER = "// ARCHIVO COPIADO DEL SITIO por scripts/sync-site-mindmap.mjs: no editar acá,\n// editar el original en Página web 2 (se pisa en cada npm run dev).\n"

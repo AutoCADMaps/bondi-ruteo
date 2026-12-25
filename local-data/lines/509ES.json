@@ -5,7 +5,7 @@
    "id": "arRQl4OUA5xQxeFV9TuO",
    "ref": "509ES",
    "name": "El Cazador → Itatí",
-   "color": "#dc633e",
+   "color": "#dee86a",
    "createdAt": 1785364215467,
    "ramalRef": "509ESA.",
    "points": [
@@ -1041,13 +1041,14 @@
    "order": 0,
    "folderId": "EJ0R2JPZG1PIL9M1Csvp",
    "visible": false,
-   "updatedAt": 1790721939809
+   "updatedAt": 1798025966752,
+   "discontinued": false
   },
   {
    "id": "Z4f3uvQs8IilrusDKPG3",
    "ref": "509ES",
    "name": "Itatí → El Cazador",
-   "color": "#dc633e",
+   "color": "#dee86a",
    "points": [
     {
      "lat": -34.392783889226955,
@@ -2047,12 +2048,13 @@
    "order": 1,
    "folderId": "EJ0R2JPZG1PIL9M1Csvp",
    "visible": false,
-   "updatedAt": 1790721961875
+   "updatedAt": 1798025970117,
+   "discontinued": false
   },
   {
    "id": "Q27GzryR0xeAuxSO3sGg",
    "ref": "509ES",
-   "color": "#dc633e",
+   "color": "#dee86a",
    "createdAt": 1785367293474,
    "ramalRef": "509ESB",
    "order": 2,
@@ -2865,12 +2867,13 @@
    "name": "Matheu → Coprovi",
    "folderId": "EJ0R2JPZG1PIL9M1Csvp",
    "visible": false,
-   "updatedAt": 1790721969091
+   "updatedAt": 1798025973470,
+   "discontinued": false
   },
   {
    "id": "GpjBcZDOG2IEDkXfuAjO",
    "ref": "509ES",
-   "color": "#dc633e",
+   "color": "#dee86a",
    "createdAt": 1785416081945,
    "ramalRef": "509ESB.",
    "name": "Coprovi → Matheu",
@@ -3706,7 +3709,7 @@
    ],
    "folderId": "EJ0R2JPZG1PIL9M1Csvp",
    "visible": false,
-   "updatedAt": 1791049176392,
+   "updatedAt": 1798025976825,
    "discontinued": false
   }
  ]

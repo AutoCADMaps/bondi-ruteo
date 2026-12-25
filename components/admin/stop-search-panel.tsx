@@ -36,7 +36,9 @@ const PAGE = 60
 const normalize = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim()
 
-const byRef = (a: string, b: string) => a.localeCompare(b, "es", { numeric: true })
+// Un solo comparador para todo: localeCompare en cada comparación tardaba casi
+// un segundo en ordenar todas las paradas.
+const byRef = new Intl.Collator("es", { numeric: true }).compare
 
 // Texto negro o blanco según el fondo (el amarillo con blanco no se lee).
 function readableTextColor(hex: string): string {

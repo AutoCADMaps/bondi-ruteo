@@ -4,7 +4,7 @@
   {
    "ref": "430",
    "name": "Puente Saavedra → Benavídez",
-   "color": "#dc633e",
+   "color": "#dee86a",
    "points": [
     {
      "lat": -34.53711770990741,
@@ -3494,14 +3494,15 @@
    "visible": false,
    "folderId": "bviAZLddBfa4Ay99pHZV",
    "createdAt": 1792175178554,
-   "updatedAt": 1793491075339,
+   "updatedAt": 1798025945696,
    "ramalRef": "430",
-   "id": "3a9d3c4e-792a-421f-bdbb-5c671817c995"
+   "id": "3a9d3c4e-792a-421f-bdbb-5c671817c995",
+   "discontinued": false
   },
   {
    "ref": "430",
    "name": "Benavídez → Puente Saavedra",
-   "color": "#dc633e",
+   "color": "#dee86a",
    "points": [
     {
      "lat": -34.4065024,
@@ -7055,9 +7056,10 @@
    "visible": false,
    "folderId": "bviAZLddBfa4Ay99pHZV",
    "createdAt": 1792175490754,
-   "updatedAt": 1793491075363,
+   "updatedAt": 1798025951292,
    "ramalRef": "430.",
-   "id": "7bad719f-cda0-49f2-8c48-1d40ef744ac8"
+   "id": "7bad719f-cda0-49f2-8c48-1d40ef744ac8",
+   "discontinued": false
   }
  ]
 }

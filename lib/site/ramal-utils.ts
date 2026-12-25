@@ -28,7 +28,11 @@ const LINKED_GROUP: Map<string, string> = (() => {
   const all = [...(ramalLinksData.groups || []), ...((ramalLinksData as { sameRamal?: Array<{ relationIds: Array<string | number> }> }).sameRamal || [])]
   for (const group of all as Array<{ relationIds: Array<string | number> }>) {
     const ids = group.relationIds.map((id) => String(id).replace(/\.$/, ""))
-    for (const id of ids) map.set(id, ids[0])
+    // Si alguno ya estaba en otro grupo, se juntan los dos enteros.
+    const roots = new Set(ids.map((id) => map.get(id) ?? id))
+    const root = map.get(ids[0]) ?? ids[0]
+    for (const [id, r] of map) if (roots.has(r)) map.set(id, root)
+    for (const id of ids) map.set(id, root)
   }
   return map
 })()

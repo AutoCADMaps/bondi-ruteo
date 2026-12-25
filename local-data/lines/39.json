@@ -6,8 +6,8 @@
    "color": "#945b18",
    "points": [
     {
-     "lat": -34.64890955123577,
-     "lon": -58.367892741958016
+     "lat": -34.64942,
+     "lon": -58.3677907
     },
     {
      "lat": -34.6479248,
@@ -2873,7 +2873,8 @@
    "name": "Ramal 1: Límite Barracas → x Córdoba → Chacarita",
    "order": 0,
    "visible": false,
-   "updatedAt": 1797361341319
+   "updatedAt": 1798035933025,
+   "fractionOf": []
   },
   {
    "id": "ua7LGh1gloyQ5bBnnTpc",
@@ -5387,7 +5388,7 @@
    "name": "Ramal 1: Chacarita → x Córdoba → Límite Barracas",
    "order": 1,
    "visible": false,
-   "updatedAt": 1790721953610
+   "updatedAt": 1798037779067
   },
   {
    "id": "3OeN2addiz2wJJiEfBNQ",
@@ -5395,8 +5396,8 @@
    "createdAt": 1784506036933,
    "points": [
     {
-     "lat": -34.64890955123577,
-     "lon": -58.367892741958016
+     "lat": -34.64942,
+     "lon": -58.3677907
     },
     {
      "lat": -34.6479248,
@@ -8309,7 +8310,8 @@
    "name": "Ramal 2: Límite Barracas → x Colegiales → Chacarita",
    "order": 2,
    "visible": false,
-   "updatedAt": 1790721967011
+   "updatedAt": 1798035933819,
+   "fractionOf": []
   },
   {
    "id": "nEeVxGIvhwxVvGdZCH8J",
@@ -10879,7 +10881,7 @@
    "name": "Ramal 2: Chacarita → x Colegiales → Límite Barracas",
    "order": 3,
    "visible": false,
-   "updatedAt": 1790721976209
+   "updatedAt": 1798037779602
   },
   {
    "id": "etA5du5gWL0Oey9xNLgQ",
@@ -10887,8 +10889,8 @@
    "createdAt": 1784506318325,
    "points": [
     {
-     "lat": -34.64890955123577,
-     "lon": -58.367892741958016
+     "lat": -34.64942,
+     "lon": -58.3677907
     },
     {
      "lat": -34.6479248,
@@ -13397,7 +13399,8 @@
    "name": "Ramal 3: Límite Barracas → x Plaza Serrano → Chacarita",
    "order": 4,
    "visible": false,
-   "updatedAt": 1790722002967
+   "updatedAt": 1798035935044,
+   "fractionOf": []
   },
   {
    "id": "v5LjMC1rWwibdMCYRvq0",
@@ -15803,7 +15806,7 @@
    "name": "Ramal 3: Chacarita → x Plaza Serrano → Límite Barracas",
    "order": 5,
    "visible": false,
-   "updatedAt": 1790722012215
+   "updatedAt": 1798037780235
   }
  ]
 }

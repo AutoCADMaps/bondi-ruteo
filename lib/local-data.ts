@@ -30,6 +30,16 @@ export interface CustomLine {
   points: LatLon[]
   visible: boolean
   discontinued?: boolean
+  // Fraccionado: ids de los ramales de los que este hace solo una parte (uno
+  // por ramal, ida o vuelta). Vale para la ida y la vuelta. Va por id y no por
+  // ref para que no se rompa al cambiarle el ref a un ramal.
+  fractionOf?: string[]
+  // Unificado: ids de ramales que cuentan como el mismo que este para los
+  // colectivos en vivo y el esquema (ver lib/ramal-unify.ts).
+  unifiedWith?: string[]
+  // Unido: ids de ramales que con este forman un solo recorrido; cuentan como
+  // uno y se dibujan juntos en la página (ver lib/ramal-unify.ts).
+  joinedWith?: string[]
   folderId: string | null
   order?: number
   createdAt: number

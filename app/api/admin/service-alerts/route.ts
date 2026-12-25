@@ -10,10 +10,12 @@ import {
   listKnownRefs,
   listLegacyAlerts,
   listRecentAlerts,
+  setAlertDetours,
   setAlertEnd,
   type AlertCause,
   type AlertEffect,
 } from "@/lib/service-alerts"
+import { cleanDetours } from "@/lib/site/detours"
 
 // Alertas de servicio: las vigentes (de la base), las últimas vencidas, las de
 // archivo (public/alertas) y los números de línea válidos.
@@ -29,7 +31,7 @@ export async function GET() {
   }
 }
 
-// POST { lineRefs, effect, cause, title, description?, endsAt (ISO | null) }
+// POST { lineRefs, effect, cause, title, description?, endsAt (ISO | null), detours? }
 export async function POST(request: Request) {
   const b = await request.json().catch(() => null)
   if (!b) return fail("Pedido inválido")
@@ -56,6 +58,7 @@ export async function POST(request: Request) {
       title,
       description: String(b.description ?? "").trim(),
       endsAt,
+      detours: cleanDetours(b.detours),
     })
     return NextResponse.json({ alert })
   } catch (e) {
@@ -64,6 +67,7 @@ export async function POST(request: Request) {
 }
 
 // PATCH { id, action: "cancel" } | { id, action: "end", endsAt: ISO | null } | { id, action: "lines", add?: string[], remove?: string[] }
+// | { id, action: "detours", detours: Detour[] }
 export async function PATCH(request: Request) {
   const b = await request.json().catch(() => null)
   const id = Number(b?.id)
@@ -81,6 +85,14 @@ export async function PATCH(request: Request) {
         if (endsAt.getTime() <= Date.now()) return fail("El vencimiento ya pasó")
       }
       const alert = await setAlertEnd(id, endsAt)
+      return alert ? NextResponse.json({ alert }) : fail("No encontré esa alerta", 404)
+    }
+    if (b.action === "detours") {
+      if (!Array.isArray(b.detours)) return fail("Faltan los desvíos")
+      const detours = cleanDetours(b.detours)
+      // Nada se descarta en silencio: si algo no es válido no se guarda.
+      if (detours.length !== b.detours.length) return fail("Hay un desvío sin trazado o sin ramales")
+      const alert = await setAlertDetours(id, detours)
       return alert ? NextResponse.json({ alert }) : fail("No encontré esa alerta", 404)
     }
     if (b.action === "lines") {

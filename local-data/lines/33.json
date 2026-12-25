@@ -4404,8 +4404,8 @@
    "ref": "33",
    "name": "Ramal C: San José → x Cementerio → x Barracas → Ciudad Universitaria",
    "order": 0,
-   "visible": true,
-   "updatedAt": 1797900208614
+   "visible": false,
+   "updatedAt": 1798153213538
   },
   {
    "id": "dahaLVKvVkB2XzhyZi38",
@@ -4413,8 +4413,12 @@
    "createdAt": 1784503934204,
    "points": [
     {
-     "lat": -34.54231368655543,
-     "lon": -58.444680886572215
+     "lat": -34.54229827605647,
+     "lon": -58.44473091507363
+    },
+    {
+     "lat": -34.542300226715085,
+     "lon": -58.44472458247352
     },
     {
      "lat": -34.542378,
@@ -9311,7 +9315,7 @@
    "name": "Ramal C: Ciudad Universitaria → x Barracas → x Cementerio → San José",
    "order": 1,
    "visible": false,
-   "updatedAt": 1797896042688
+   "updatedAt": 1798154132762
   },
   {
    "id": "ct1VBPk97AuttbWvlgNo",
@@ -13428,8 +13432,8 @@
      "lon": -58.4448094
     }
    ],
-   "visible": true,
-   "updatedAt": 1797898042243
+   "visible": false,
+   "updatedAt": 1798153213633
   },
   {
    "id": "7zsdB99D6Kpf6XkI7Me9",
@@ -13442,8 +13446,12 @@
    "order": 3,
    "points": [
     {
-     "lat": -34.5422525,
-     "lon": -58.4446309
+     "lat": -34.54229754819685,
+     "lon": -58.44473327799038
+    },
+    {
+     "lat": -34.542300226715085,
+     "lon": -58.44472458247352
     },
     {
      "lat": -34.542378,
@@ -17807,7 +17815,7 @@
     }
    ],
    "visible": false,
-   "updatedAt": 1797896045091
+   "updatedAt": 1798154132363
   },
   {
    "id": "8qMDRa4POvbc00P4gm7S",
@@ -22220,16 +22228,20 @@
    "ref": "33",
    "name": "Ramal M: San José → x Madariaga → x Barracas → Ciudad Universitaria",
    "order": 4,
-   "visible": true,
-   "updatedAt": 1797898049594
+   "visible": false,
+   "updatedAt": 1798153213715
   },
   {
    "id": "o7G3tpKF62IH6GPiiGLl",
    "color": "#005e00",
    "points": [
     {
-     "lat": -34.54231368655543,
-     "lon": -58.444680886572215
+     "lat": -34.54229827605647,
+     "lon": -58.44473091507363
+    },
+    {
+     "lat": -34.542300226715085,
+     "lon": -58.44472458247352
     },
     {
      "lat": -34.542378,
@@ -27095,7 +27107,7 @@
    "name": "Ramal M: Ciudad Universitaria → x Barracas → x Madariaga → San José",
    "order": 5,
    "visible": false,
-   "updatedAt": 1790722012183
+   "updatedAt": 1798154131904
   },
   {
    "id": "N69n3GWFROpindQtRiCG",
@@ -31208,8 +31220,8 @@
      "lon": -58.4448094
     }
    ],
-   "visible": true,
-   "updatedAt": 1797898064999
+   "visible": false,
+   "updatedAt": 1798153213823
   },
   {
    "id": "i1YMQhaocua3ZUgAruH5",
@@ -31222,8 +31234,12 @@
    "order": 7,
    "points": [
     {
-     "lat": -34.5422525,
-     "lon": -58.4446309
+     "lat": -34.54229754819685,
+     "lon": -58.44473327799038
+    },
+    {
+     "lat": -34.542300226715085,
+     "lon": -58.44472458247352
     },
     {
      "lat": -34.542378,
@@ -35555,7 +35571,7 @@
     }
    ],
    "visible": false,
-   "updatedAt": 1790722040245
+   "updatedAt": 1798153213854
   },
   {
    "id": "t6pEobnMHEt4QrCwqRy1",
@@ -37944,8 +37960,8 @@
      "lon": -58.37334051211244
     }
    ],
-   "visible": true,
-   "updatedAt": 1797898655690
+   "visible": false,
+   "updatedAt": 1798153213883
   },
   {
    "id": "3PK0Tr8JUsWJfxQW1VIS",
@@ -37957,6 +37973,18 @@
    "name": "Ex 54: Retiro → Remedios de Escalada",
    "order": 9,
    "points": [
+    {
+     "lat": -34.589798060661266,
+     "lon": -58.37297466198227
+    },
+    {
+     "lat": -34.589806,
+     "lon": -58.3729811
+    },
+    {
+     "lat": -34.589855,
+     "lon": -58.3730208
+    },
     {
      "lat": -34.5899066,
      "lon": -58.3730627
@@ -38070,8 +38098,8 @@
      "lon": -58.3751487
     },
     {
-     "lat": -34.5927409,
-     "lon": -58.3753464
+     "lat": -34.5927386,
+     "lon": -58.3753165
     },
     {
      "lat": -34.5929388,
@@ -40151,7 +40179,7 @@
     }
    ],
    "visible": false,
-   "updatedAt": 1790722051786
+   "updatedAt": 1798154145597
   }
  ]
 }

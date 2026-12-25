@@ -2,19 +2,23 @@
   "_readme": "Grupos de ramales que en la realidad son UN SOLO recorrido continuo, pero están cargados como ramales separados porque el cartel/código del colectivo cambia a mitad de camino (el chofer cambia el cartel en un punto fijo, sin que el recorrido físico se corte). Cada entrada es un array de relationId (los mismos que usa public/variants/<ref>.json.gz) que se muestran juntos: al seleccionar uno, el otro se dibuja atenuado en vez de no dibujarse. Verificado a mano comparando el punto final de uno contra el inicial del otro (tienen que coincidir en el mapa, no solo en el nombre).",
   "groups": [
     {
-      "note": "Línea 440, un solo ramal (confirmado por la persona): ida = Código 12 (440-12., Universidad General Sarmiento -> x La Pinta -> Estación General Lemos); vuelta = Código 91 (440-91, Estación General Lemos -> x La Pinta -> Marcos Sastre y Pichincha) + Código 03 (440-03, Marcos Sastre y Pichincha -> x La Pinta -> Universidad General Sarmiento); el cartel cambia en Marcos Sastre y Pichincha.",
+      "note": "Línea 440 (unidos en Ruteo)",
       "relationIds": [
         "440-91",
-        "440-03",
-        "440-12"
+        "440-03"
       ]
     },
     {
-      "note": "Línea 440, un solo ramal (confirmado por la persona): ida = Código 48 (440-48, San Miguel -> x Gaspar Campos -> San Ignacio y Ruta 197) + Código 79 (440-79, San Ignacio y Ruta 197 -> San Miguel -> Santa Brígida); vuelta = Código 79 (440-792, Santa Brígida -> Parque Jardín -> San Miguel) + Código 52 (440-52, San Miguel -> Los Polvorines -> José C. Paz -> San Miguel).",
+      "note": "Línea 440 (unidos en Ruteo)",
       "relationIds": [
         "440-48",
-        "440-79",
-        "440-792",
+        "440-7948"
+      ]
+    },
+    {
+      "note": "Línea 440 (unidos en Ruteo)",
+      "relationIds": [
+        "440-7952",
         "440-52"
       ]
     }
@@ -46,6 +50,23 @@
       "relationIds": [
         "203I",
         "203IxH"
+      ]
+    },
+    {
+      "note": "Línea 440 (unificados en Ruteo)",
+      "relationIds": [
+        "440-911203",
+        "440-91",
+        "440-03"
+      ]
+    },
+    {
+      "note": "Línea 440 (unificados en Ruteo)",
+      "relationIds": [
+        "440-48",
+        "440-7948",
+        "440-7952",
+        "440-52"
       ]
     }
   ],

@@ -4,12 +4,16 @@
   {
    "id": "c016WIAvpWIJuUIJZH88",
    "ref": "41",
-   "name": "Villa Adelina → San Cristóbal",
+   "name": "Carapachay → San Cristóbal",
    "color": "#ffff00",
    "points": [
     {
-     "lat": -34.52837389001196,
-     "lon": -58.543116555799635
+     "lat": -34.5280424,
+     "lon": -58.5436656
+    },
+    {
+     "lat": -34.5280424,
+     "lon": -58.5436656
     },
     {
      "lat": -34.5279926,
@@ -3456,12 +3460,20 @@
      "lon": -58.4087204
     },
     {
+     "lat": -34.626151,
+     "lon": -58.4088764
+    },
+    {
      "lat": -34.6261564,
      "lon": -58.4089208
     },
     {
      "lat": -34.6262351,
      "lon": -58.4095706
+    },
+    {
+     "lat": -34.6262428,
+     "lon": -58.4096407
     },
     {
      "lat": -34.6262669,
@@ -3472,32 +3484,38 @@
      "lon": -58.4099932
     },
     {
+     "lat": -34.6262855,
+     "lon": -58.4101056
+    },
+    {
      "lat": -34.6262939,
      "lon": -58.4102209
+    },
+    {
+     "lat": -34.6263009,
+     "lon": -58.4102892
     },
     {
      "lat": -34.6264482,
      "lon": -58.4117925
     },
     {
-     "lat": -34.6264699,
-     "lon": -58.4120132
-    },
-    {
-     "lat": -34.6266995,
-     "lon": -58.412
+     "lat": -34.626451012299235,
+     "lon": -58.41182112419412
     }
    ],
    "createdAt": 1784469752007,
    "folderId": "CEYrs7CEodFuG9Pe4ZGM",
    "ramalRef": "41",
    "visible": false,
-   "updatedAt": 1797361348226
+   "updatedAt": 1798069190692,
+   "fractionOf": [],
+   "discontinued": false
   },
   {
    "id": "kUfig0a8Wnfslr9pWFwj",
    "ref": "41",
-   "name": "San Cristóbal → Villa Adelina",
+   "name": "San Cristóbal → Carapachay",
    "color": "#ffff00",
    "points": [
     {
@@ -7037,7 +7055,8 @@
    "folderId": "CEYrs7CEodFuG9Pe4ZGM",
    "ramalRef": "41.",
    "visible": false,
-   "updatedAt": 1790722092883
+   "updatedAt": 1798122013909,
+   "discontinued": false
   }
  ]
 }

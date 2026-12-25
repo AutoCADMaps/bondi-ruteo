@@ -4229,6 +4229,30 @@
   ],
   "description": "Puente Saavedra - Moreno - Luján - Pilar - Maq. Savio"
  },
+ "204": {
+  "partidos": [
+   "Partido de Campana",
+   "Partido de Escobar",
+   "Partido de Malvinas Argentinas",
+   "Partido de San Fernando",
+   "Partido de Tigre",
+   "Partido de Zárate"
+  ],
+  "localidades": [
+   "Área de Promoción El Triángulo",
+   "Belén de Escobar",
+   "Benavídez",
+   "Garín",
+   "General Pacheco",
+   "Ingeniero Maschwitz",
+   "Loma Verde",
+   "Ricardo Rojas",
+   "San Fernando",
+   "Tigre",
+   "Troncos del Talar"
+  ],
+  "description": "Carupá - Garín - Escobar"
+ },
  "205": {
   "partidos": [
    "Partido de Tres de Febrero",
@@ -4345,6 +4369,43 @@
    "Malvinas Argentinas (La Plata)"
   ],
   "description": "La Plata - Gómez - Haras del Sur"
+ },
+ "228": {
+  "partidos": [
+   "Partido de Campana",
+   "Partido de Escobar",
+   "Partido de Exaltación de la Cruz",
+   "Partido de Luján",
+   "Partido de Malvinas Argentinas",
+   "Partido de San Isidro",
+   "Partido de Tigre",
+   "Partido de Vicente López",
+   "Partido de Zárate",
+   "Partido del Pilar"
+  ],
+  "localidades": [
+   "Área de Promoción El Triángulo",
+   "Benavídez",
+   "Boulogne Sur Mer",
+   "Don Torcuato",
+   "El Talar",
+   "Florida",
+   "Florida Oeste",
+   "Garín",
+   "General Pacheco",
+   "Manuel Alberti",
+   "Manzanares",
+   "Martínez",
+   "Munro",
+   "Nordelta",
+   "Olivos",
+   "Pablo Nogués",
+   "Ricardo Rojas",
+   "Tortuguitas",
+   "Vicente López",
+   "Villa Adelina (San Isidro)"
+  ],
+  "description": "Puente Saavedra - Garín - Zárate - Luján"
  },
  "236": {
   "partidos": [
@@ -4764,10 +4825,12 @@
    "Luis Guillón",
    "Parque Barón",
    "Remedios de Escalada",
+   "Santa Catalina",
    "Santa Marta",
+   "Villa Albertina",
    "Villa Centenario"
   ],
-  "description": "Lanús - Transradio"
+  "description": "Lanús - Cruce de Lomas - Penal"
  },
  "278": {
   "partidos": [
@@ -6877,9 +6940,9 @@
    "Partido de Escobar"
   ],
   "localidades": [
-   "Matheu",
    "Belén de Escobar",
-   "El Cazador"
+   "El Cazador",
+   "Matheu"
   ],
   "description": "El Cazador - Escobar - Matheu - Coprovi"
  },

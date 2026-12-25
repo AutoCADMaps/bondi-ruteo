@@ -8,6 +8,7 @@
 import { Pool } from "pg"
 import { readdirSync, readFileSync, statSync, unlinkSync } from "fs"
 import { join, resolve, sep } from "path"
+import { cleanDetours, type Detour } from "@/lib/site/detours"
 
 // Barras normales: con barras invertidas sueltas JS las toma como escapes.
 const SITE_PUBLIC = "C:/Users/nicoc/Desktop/Nicolás/Proyecto bondis/Blog/Página web 2/public"
@@ -30,6 +31,8 @@ export interface ServiceAlert {
   cancelledAt: string | null
   source: string
   createdAt: string
+  // Desvíos dibujados en Ruteo (opcional).
+  detours: Detour[]
 }
 
 interface Row {
@@ -44,6 +47,7 @@ interface Row {
   cancelled_at: Date | null
   source: string
   created_at: Date
+  detours: unknown
 }
 
 let pool: Pool | null = null
@@ -53,7 +57,10 @@ function getPool(): Pool {
   return pool
 }
 
-const COLUMNS = "id, line_refs, effect, cause, title, description, starts_at, ends_at, cancelled_at, source, created_at"
+// "detours" se lee por to_jsonb para que esto ande igual si la columna todavía no
+// se creó (scripts/create-service-alerts-table.mjs).
+const COLUMNS =
+  "id, line_refs, effect, cause, title, description, starts_at, ends_at, cancelled_at, source, created_at, to_jsonb(service_alerts) -> 'detours' AS detours"
 const iso = (d: Date | null) => (d ? d.toISOString() : null)
 
 function fromRow(r: Row): ServiceAlert {
@@ -69,6 +76,7 @@ function fromRow(r: Row): ServiceAlert {
     cancelledAt: iso(r.cancelled_at),
     source: r.source,
     createdAt: r.created_at.toISOString(),
+    detours: cleanDetours(r.detours),
   }
 }
 
@@ -100,12 +108,28 @@ export interface NewAlert {
   description?: string
   startsAt?: Date
   endsAt: Date | null
+  detours?: Detour[]
+}
+
+// Guardar un desvío necesita la columna nueva; el resto de las alertas no.
+function explain(e: unknown): never {
+  if ((e as { code?: string })?.code === "42703") throw new Error("Falta la columna de desvíos en la base: corré una vez node scripts/create-service-alerts-table.mjs en Página web 2.")
+  throw e
+}
+
+// Cambia los desvíos dibujados de una alerta vigente ([] = ninguno).
+export async function setAlertDetours(id: number, detours: Detour[]): Promise<ServiceAlert | null> {
+  const { rows } = await getPool()
+    .query<Row>(`UPDATE public.service_alerts SET detours = $2::jsonb WHERE id = $1 AND cancelled_at IS NULL RETURNING ${COLUMNS}`, [id, JSON.stringify(detours)])
+    .catch(explain)
+  return rows[0] ? fromRow(rows[0]) : null
 }
 
 export async function createAlert(a: NewAlert): Promise<ServiceAlert> {
+  const withDetours = (a.detours?.length ?? 0) > 0
   const { rows } = await getPool().query<Row>(
-    `INSERT INTO public.service_alerts (line_refs, effect, cause, severity, title, description, starts_at, ends_at, source)
-     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, 'ruteo')
+    `INSERT INTO public.service_alerts (line_refs, effect, cause, severity, title, description, starts_at, ends_at, source${withDetours ? ", detours" : ""})
+     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, 'ruteo'${withDetours ? ", $9::jsonb" : ""})
      RETURNING ${COLUMNS}`,
     [
       a.lineRefs,
@@ -116,8 +140,9 @@ export async function createAlert(a: NewAlert): Promise<ServiceAlert> {
       (a.description ?? "").slice(0, 600),
       a.startsAt ?? null,
       a.endsAt,
+      ...(withDetours ? [JSON.stringify(a.detours)] : []),
     ],
-  )
+  ).catch(explain)
   return fromRow(rows[0])
 }
 

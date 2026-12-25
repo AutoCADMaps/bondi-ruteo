@@ -2969,24 +2969,12 @@
    "name": "Ramal A: Nueva Pompeya → x River → Ciudad Universitaria",
    "order": 0,
    "visible": false,
-   "updatedAt": 1796137789295
+   "updatedAt": 1798146783567
   },
   {
    "id": "SaoxVv47GemU6q9YoHoN",
    "color": "#f2eb9b",
    "points": [
-    {
-     "lat": -34.5426486,
-     "lon": -58.443583
-    },
-    {
-     "lat": -34.5426486,
-     "lon": -58.443583
-    },
-    {
-     "lat": -34.5426829,
-     "lon": -58.4434737
-    },
     {
      "lat": -34.5428011,
      "lon": -58.4431015
@@ -5816,8 +5804,20 @@
      "lon": -58.4079558
     },
     {
-     "lat": -34.65241640139991,
-     "lon": -58.40786529547638
+     "lat": -34.6523864,
+     "lon": -58.407826
+    },
+    {
+     "lat": -34.652251,
+     "lon": -58.4076485
+    },
+    {
+     "lat": -34.6521429,
+     "lon": -58.4075067
+    },
+    {
+     "lat": -34.65207027909684,
+     "lon": -58.40741148909749
     }
    ],
    "createdAt": 1784509620875,
@@ -5827,7 +5827,8 @@
    "name": "Ramal A: Ciudad Universitaria → x River → Nueva Pompeya",
    "order": 1,
    "visible": false,
-   "updatedAt": 1796225062173
+   "updatedAt": 1798146783629,
+   "fractionOf": []
   },
   {
    "id": "Cq9AvRTiayJjFFNfu2Qr",
@@ -8469,7 +8470,7 @@
    "name": "Ramal B: Nueva Pompeya → x Echeverría → Ciudad Universitaria",
    "order": 2,
    "visible": false,
-   "updatedAt": 1796137789364
+   "updatedAt": 1798146783659
   },
   {
    "id": "VjG8z7cQIZv54xYPR3Ra",
@@ -8477,20 +8478,8 @@
    "createdAt": 1784509885512,
    "points": [
     {
-     "lat": -34.5426486,
-     "lon": -58.443583
-    },
-    {
-     "lat": -34.5426486,
-     "lon": -58.443583
-    },
-    {
-     "lat": -34.5426829,
-     "lon": -58.4434737
-    },
-    {
-     "lat": -34.5428011,
-     "lon": -58.4431015
+     "lat": -34.542811132739054,
+     "lon": -58.44306724810106
     },
     {
      "lat": -34.5428325,
@@ -11343,7 +11332,8 @@
    "name": "Ramal B: Ciudad Universitaria → x Echeverría → Nueva Pompeya",
    "order": 3,
    "visible": false,
-   "updatedAt": 1796225057169
+   "updatedAt": 1798146783745,
+   "fractionOf": []
   },
   {
    "id": "IeVnwm5xkzd2p5SONct3",
@@ -14461,7 +14451,7 @@
    "name": "Ramal C: Nueva Pompeya → Parque de los Niños",
    "order": 4,
    "visible": false,
-   "updatedAt": 1796137789440
+   "updatedAt": 1798146783857
   },
   {
    "id": "QtrVCbla5hs1tTsKtSAP",
@@ -17431,7 +17421,7 @@
    "name": "Ramal C: Ciudad Universitaria → Parque de los Niños",
    "order": 5,
    "visible": false,
-   "updatedAt": 1796225071306
+   "updatedAt": 1798146783953
   }
  ]
 }

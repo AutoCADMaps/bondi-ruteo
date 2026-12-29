@@ -55,16 +55,26 @@ export interface MindMapData {
 // donde comparten parada (mismo nombre y misma zona) y se separan donde no.
 const ROW_H = 34
 const COL_W = 22
-const PAD_X = 16
+// Márgenes ajustados para que con hasta tres ramales entre en el panel sin barra
+// horizontal.
+const PAD_X = 12
+const PAD_RIGHT = 14
 const PAD_Y = 14
 const LABEL_W = 190
 const ICON_SIZE = 16
 const ICON_GAP = 6
-// Pastillas de las líneas con las que se combina: van en una segunda línea
-// debajo del nombre de la parada, así no ensanchan el esquema.
+// Pastillas de las líneas con las que se combina: van debajo del nombre de la
+// parada, todas y en orden, en los renglones que hagan falta, así no ensanchan
+// el esquema.
 const CHIP_H = 15
-const CHIP_GAP = 4
+const CHIP_GAP = 3
+// Todas las pastillas del mismo ancho, así quedan en columnas (los códigos
+// largos, como 501MORE, la ensanchan).
+const CHIP_W = 25
 const CHIP_ROW_EXTRA = 17
+// Aire entre la última pastilla y el centro del primer punto: tiene que pasar el
+// punto más grande y la banda del Metrobús y dejar un espacio a la vista.
+const CHIP_CLEARANCE = 24
 // Metrobús (carril exclusivo): banda amarilla debajo del trazado del ramal y el
 // logo al lado del nombre de cada parada.
 const METRO_YELLOW = "#FFD400"
@@ -76,13 +86,13 @@ const METRO_LOGO_W = 22
 const METRO_LOGO_H = 17
 // Separación entre símbolos cuando una parada tiene varios.
 const ICON_SPACING = 3
-// Lo que ocupa a la izquierda del nombre el logo del Metrobús o los símbolos
-// (uno al lado del otro).
-const leadWidth = (n: { icons?: string[]; metrobus?: boolean }) => {
-  if (n.metrobus) return METRO_LOGO_W + ICON_GAP
-  const k = n.icons?.length ?? 0
-  return k > 0 ? k * ICON_SIZE + (k - 1) * ICON_SPACING + ICON_GAP : 0
-}
+// Lugar para el logo del Metrobús o el símbolo, a la izquierda del nombre. Es el
+// mismo en todas las paradas (tengan o no símbolo) para que los nombres queden
+// alineados; solo se corre si la parada lleva varios símbolos.
+const LEAD_W = METRO_LOGO_W + ICON_GAP
+const iconsWidth = (k: number) => k * ICON_SIZE + Math.max(0, k - 1) * ICON_SPACING
+const leadWidth = (n: { icons?: string[]; metrobus?: boolean }) =>
+  n.metrobus ? LEAD_W : Math.max(LEAD_W, iconsWidth(n.icons?.length ?? 0) + ICON_GAP)
 
 // Grosor del trazado según cuántos ramales comparten el tramo: el más fino es
 // el de un solo ramal y el más grueso, el del tramo más compartido de la línea.
@@ -110,12 +120,27 @@ function readableTextColor(hex: string): string {
   return (r * 299 + g * 587 + b * 114) / 1000 > 160 ? "#111" : "#fff"
 }
 // Ancho aproximado de una pastilla según la cantidad de caracteres (fuente de 9px).
-const chipWidth = (label: string) => Math.max(20, label.length * 6 + 10)
+const chipWidth = (label: string) => Math.max(CHIP_W, label.length * 6 + 7)
 
-// Parte el nombre en renglones para que no pise el trazado: cuántos caracteres
-// entran en `maxPx` con la fuente de 11px (aprox. 5.7px por carácter, algo más
-// ancha en negrita). Corta entre palabras; una palabra que sola no entra se
-// corta donde haga falta. Más allá de NAME_MAX_LINES renglones, recién ahí "…".
+type Combo = { r: string; c: string }
+// Orden de las líneas: por número y, a igual número, por letra (7, 22, 28A, 28C, 132).
+const byLineRef = (a: Combo, b: Combo) => a.r.localeCompare(b.r, "es", { numeric: true })
+// Reparte las pastillas en renglones que entren en `maxPx`.
+function layoutChips(combos: Combo[], maxPx: number): { combo: Combo; x: number; row: number; w: number }[] {
+  let x = 0
+  let row = 0
+  return [...combos].sort(byLineRef).map((combo) => {
+    const w = chipWidth(combo.r)
+    if (x > 0 && x + w > maxPx) {
+      x = 0
+      row += 1
+    }
+    const chip = { combo, x, row, w }
+    x += w + CHIP_GAP
+    return chip
+  })
+}
+
 // Servicios que no paran en todas las paradas (semirrápido, expreso, directo,
 // rápido, fines de semana, solo estaciones): sus paradas llevan un punto del
 // color de la línea adentro del círculo blanco. Se reconocen por la etiqueta
@@ -130,26 +155,40 @@ function isSpecialService(name: string): boolean {
 
 const NAME_LINE_H = 13
 const NAME_MAX_LINES = 3
-function wrapName(name: string, maxPx: number, bold: boolean): string[] {
-  const perChar = bold ? 6.2 : 5.7
-  const max = Math.max(4, Math.floor(maxPx / perChar))
-  if (name.length <= max) return [name]
+const NAME_SIZE = 11
+const NAME_WEIGHT = 600
+const NAME_WEIGHT_END = 700
+// Ancho real del nombre en pantalla, con la tipografía de la página.
+let measureCtx: CanvasRenderingContext2D | null = null
+function nameWidth(text: string, weight: number): number {
+  measureCtx ??= document.createElement("canvas").getContext("2d")
+  if (!measureCtx) return text.length * 6.2
+  measureCtx.font = `${weight} ${NAME_SIZE}px ${getComputedStyle(document.body).fontFamily}`
+  return measureCtx.measureText(text).width
+}
+// Parte el nombre en renglones de hasta `maxPx` para que no pise el trazado.
+// Corta entre palabras; una palabra que sola no entra se corta donde haga
+// falta. Más allá de NAME_MAX_LINES renglones, recién ahí "…".
+function wrapName(name: string, maxPx: number, weight: number): string[] {
+  const fits = (s: string) => nameWidth(s, weight) <= maxPx
   const lines: string[] = []
   let rest = name.trim()
   while (rest.length > 0 && lines.length < NAME_MAX_LINES) {
-    if (rest.length <= max) {
+    if (fits(rest)) {
       lines.push(rest)
-      rest = ""
-      break
+      return lines
     }
+    let max = rest.length - 1
+    while (max > 1 && !fits(rest.slice(0, max))) max--
     let cut = rest.lastIndexOf(" ", max)
     if (cut <= 0) cut = max
     lines.push(rest.slice(0, cut).trimEnd())
     rest = rest.slice(cut).trimStart()
   }
   if (rest.length > 0) {
-    const last = lines[lines.length - 1]
-    lines[lines.length - 1] = (last.length >= max ? last.slice(0, max - 1) : last).trimEnd() + "…"
+    let last = lines[lines.length - 1]
+    while (last.length > 1 && !fits(last + "…")) last = last.slice(0, -1).trimEnd()
+    lines[lines.length - 1] = last + "…"
   }
   return lines
 }
@@ -174,53 +213,7 @@ export function MindMapView({
   // naciera encendido no habría cambio y la transición no se vería.
   const [litReady, setLitReady] = useState(false)
   const [error, setError] = useState(false)
-  // Lista completa de combinaciones de una parada: se abre al pasar el mouse
-  // (o tocar) sobre sus pastillas. Se posiciona respecto del contenedor, no de
-  // la pantalla, porque el panel lateral puede tener transformaciones CSS.
-  const wrapperRef = useRef<HTMLDivElement | null>(null)
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [pop, setPop] = useState<{ stop: string; combos: { r: string; c: string }[]; top?: number; bottom?: number } | null>(null)
-  // "visible" maneja el fundido de salida: al abrirse el panel entra con una
-  // animación CSS (mm-pop-in) y, al cerrarse, primero baja a opacidad 0 y
-  // recién después se desmonta.
-  const [visible, setVisible] = useState(false)
-  const unmountTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const FADE_MS = 170
-  const cancelClose = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current)
-    if (unmountTimer.current) clearTimeout(unmountTimer.current)
-    closeTimer.current = null
-    unmountTimer.current = null
-  }
-  const scheduleClose = () => {
-    cancelClose()
-    closeTimer.current = setTimeout(() => {
-      setVisible(false)
-      unmountTimer.current = setTimeout(() => setPop(null), FADE_MS)
-    }, 140)
-  }
-  const openPop = (el: Element, stop: string, combos: { r: string; c: string }[]) => {
-    const wrap = wrapperRef.current
-    if (!wrap) return
-    cancelClose()
-    const w = wrap.getBoundingClientRect()
-    const c = el.getBoundingClientRect()
-    // En la mitad de abajo del esquema el panel se abre hacia arriba, para
-    // que no lo recorte el borde del contenedor.
-    const above = c.bottom - w.top > w.height * 0.55
-    // El panel ocupa todo el ancho del esquema (el panel lateral es angosto),
-    // justo debajo (o encima) de la fila de la parada.
-    setPop({
-      stop, combos,
-      ...(above ? { bottom: w.bottom - c.top + 4 } : { top: c.bottom - w.top + 4 }),
-    })
-    setVisible(true)
-  }
-  useEffect(() => () => cancelClose(), [])
-
   useEffect(() => {
-    setPop(null)
-    setVisible(false)
     setData(null)
     setLitReady(false)
     setError(false)
@@ -357,17 +350,25 @@ export function MindMapView({
   const nameLines = new Map(
     data.nodes.map((n) => {
       const textX = PAD_X + leadWidth(n)
-      return [n.id, wrapName(n.name, LABEL_W - (textX - PAD_X) - 10, isEndNode(n))] as const
+      return [n.id, wrapName(n.name, LABEL_W - (textX - PAD_X) - 12, isEndNode(n) ? NAME_WEIGHT_END : NAME_WEIGHT)] as const
     })
   )
   const nameExtra = (n: MindMapNode) => ((nameLines.get(n.id)?.length ?? 1) - 1) * NAME_LINE_H
-  // Alto de cada fila: las paradas con combinaciones llevan una línea más
+  // Pastillas de cada parada, ya ordenadas y repartidas en renglones.
+  const chipsOf = new Map(
+    data.nodes.map((n) => [n.id, layoutChips(n.combos ?? [], LABEL_W - leadWidth(n) - CHIP_CLEARANCE)] as const)
+  )
+  const chipsExtra = (n: MindMapNode) => {
+    const chips = chipsOf.get(n.id) ?? []
+    return chips.length > 0 ? CHIP_ROW_EXTRA + chips[chips.length - 1].row * (CHIP_H + CHIP_GAP) : 0
+  }
+  // Alto de cada fila: las paradas con combinaciones llevan uno o más renglones
   // de pastillas, y las de nombre largo uno o dos renglones más, así que las
   // filas no tienen todas el mismo alto.
   const centerY = new Map<number, number>()
   let cursor = PAD_Y
   for (const n of rowsSorted) {
-    const extra = ((n.combos ?? []).length > 0 ? CHIP_ROW_EXTRA : 0) + nameExtra(n)
+    const extra = chipsExtra(n) + nameExtra(n)
     centerY.set(n.layer, cursor + ROW_H / 2 - 4)
     cursor += ROW_H + extra
   }
@@ -516,11 +517,11 @@ export function MindMapView({
   // Las filas se encienden en cascada, de arriba hacia abajo.
   const rowRank = new Map(rowsSorted.map((n, i) => [n.layer, i]))
   const waveDelay = (layer: number) => Math.min((rowRank.get(layer) ?? 0) * 24, 480)
-  const W = PAD_X * 2 + LABEL_W + (maxCol + 1) * COL_W
+  const W = x(maxCol) + PAD_RIGHT
   const H = cursor + PAD_Y - 6
 
   return (
-    <div ref={wrapperRef} style={{ position: "relative", display: "flex", flexDirection: "column", gap: "8px" }}>
+    <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: "8px" }}>
       {data.lanes.length > 1 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           {data.lanes.map((l) => (
@@ -624,7 +625,6 @@ export function MindMapView({
           {data.nodes.map((n) => {
             const cy = y(n.layer)
             const textX = PAD_X + leadWidth(n)
-            const combos = n.combos ?? []
             const isEnd = isEndNode(n)
             const lines = nameLines.get(n.id) ?? [n.name]
             const linesExtra = nameExtra(n)
@@ -643,7 +643,7 @@ export function MindMapView({
               }
             })
             const { r } = points[0]
-            const rowExtra = (combos.length > 0 ? CHIP_ROW_EXTRA : 0) + linesExtra
+            const rowExtra = chipsExtra(n) + linesExtra
             // Resaltado del ramal elegido: sus paradas se iluminan (halo y pulso)
             // y las demás filas se atenúan, todo con transiciones y en cascada.
             const active = activeLane !== undefined && n.lanes.includes(activeLane)
@@ -678,67 +678,32 @@ export function MindMapView({
                       key={k}
                       iconKey={k}
                       size={ICON_SIZE}
-                      x={PAD_X + i * (ICON_SIZE + ICON_SPACING)}
+                      x={PAD_X + Math.max(0, (METRO_LOGO_W - iconsWidth(n.icons?.length ?? 0)) / 2) + i * (ICON_SIZE + ICON_SPACING)}
                       y={cy - ICON_SIZE / 2}
                       color="var(--primary, #bf00ff)"
                       strokeWidth={2}
                     />
                   ))
                 )}
-                <text x={textX} y={cy} dy="0.32em" fontSize={11} fontWeight={isEnd ? 700 : 400} fill="var(--sidebar-foreground, #eee)">
+                <text x={textX} y={cy} dy="0.32em" fontSize={NAME_SIZE} fontWeight={isEnd ? NAME_WEIGHT_END : NAME_WEIGHT} fill="var(--sidebar-foreground, #eee)">
                   <title>{n.name}</title>
                   {lines.map((line, i) => (
                     <tspan key={i} x={textX} dy={i === 0 ? undefined : NAME_LINE_H}>{line}</tspan>
                   ))}
                 </text>
-                {combos.length > 0 && (() => {
-                  // Pastillas en una segunda línea; las que no entran en el
-                  // ancho disponible se resumen en un "+N".
-                  const rowY = cy + 10 + linesExtra
-                  const available = PAD_X + LABEL_W - textX - 6
-                  let cx = textX
-                  const els: React.ReactNode[] = []
-                  let shown = 0
-                  for (const c of combos) {
-                    const w = chipWidth(c.r)
-                    const restAfter = combos.length - shown - 1
-                    const reserve = restAfter > 0 ? chipWidth(`+${restAfter}`) + CHIP_GAP : 0
-                    if (cx - textX + w + reserve > available && shown > 0) break
-                    els.push(
-                      <g
-                        key={c.r}
-                        transform={`translate(${cx}, ${rowY})`}
-                        style={{ cursor: onLineRequest ? "pointer" : "default" }}
-                        onClick={onLineRequest ? () => onLineRequest(c.r) : undefined}
-                      >
-                        <rect width={w} height={CHIP_H} rx={4} fill={c.c} />
-                        <text x={w / 2} y={CHIP_H / 2} dy="0.35em" textAnchor="middle" fontSize={9} fontWeight={700} fill={readableTextColor(c.c)}>
-                          {c.r}
-                        </text>
-                      </g>
-                    )
-                    cx += w + CHIP_GAP
-                    shown += 1
-                  }
-                  if (shown < combos.length) {
-                    const label = `+${combos.length - shown}`
-                    const w = chipWidth(label)
-                    els.push(
-                      <g
-                        key="more"
-                        transform={`translate(${cx}, ${rowY})`}
-                        style={{ cursor: "pointer" }}
-                        onMouseEnter={(e) => openPop(e.currentTarget, n.name, combos)}
-                        onMouseLeave={scheduleClose}
-                        onClick={(e) => openPop(e.currentTarget, n.name, combos)}
-                      >
-                        <rect width={w} height={CHIP_H} rx={4} fill="rgba(120,120,120,0.55)" />
-                        <text x={w / 2} y={CHIP_H / 2} dy="0.35em" textAnchor="middle" fontSize={9} fontWeight={700} fill="#fff">{label}</text>
-                      </g>
-                    )
-                  }
-                  return els
-                })()}
+                {(chipsOf.get(n.id) ?? []).map(({ combo, x: chipX, row, w }) => (
+                  <g
+                    key={combo.r}
+                    transform={`translate(${textX + chipX}, ${cy + 10 + linesExtra + row * (CHIP_H + CHIP_GAP)})`}
+                    style={{ cursor: onLineRequest ? "pointer" : "default" }}
+                    onClick={onLineRequest ? () => onLineRequest(combo.r) : undefined}
+                  >
+                    <rect width={w} height={CHIP_H} rx={4} fill={combo.c} />
+                    <text x={w / 2} y={CHIP_H / 2} dy="0.35em" textAnchor="middle" fontSize={9} fontWeight={700} fill={readableTextColor(combo.c)}>
+                      {combo.r}
+                    </text>
+                  </g>
+                ))}
                 {points.map((p) =>
                   isEnd ? (
                     // Cabecera de cualquier ramal: punto más grande, lleno, con aro blanco.
@@ -759,60 +724,7 @@ export function MindMapView({
         </svg>
       </div>
       </div>
-      <style>{`.mm-row-bg{fill:transparent;transition:fill .15s ease}.mm-row:hover .mm-row-bg{fill:color-mix(in oklab,var(--brand,#7f00ff) 12%,transparent)}.mm-scroll{scrollbar-width:thin;scrollbar-color:var(--border,#444) transparent}.mm-pulse{opacity:0;transform-box:fill-box;transform-origin:center;animation:mm-pulse .95s ease-out forwards}@keyframes mm-pulse{0%{opacity:.9;transform:scale(.7)}100%{opacity:0;transform:scale(2.4)}}@media (prefers-reduced-motion:reduce){.mm-pulse{animation:none}}@keyframes mm-pop-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}@keyframes mm-pop-in-up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}`}</style>
-      {pop && (
-        <div
-          onMouseEnter={cancelClose}
-          onMouseLeave={scheduleClose}
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            top: pop.top,
-            bottom: pop.bottom,
-            zIndex: 30,
-            boxSizing: "border-box",
-            padding: "8px 10px",
-            borderRadius: 10,
-            background: "var(--popover, #1c1c1f)",
-            color: "var(--popover-foreground, #eee)",
-            border: "1px solid var(--border, rgba(255,255,255,0.14))",
-            boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
-            // Fundido (y un pequeño desplazamiento) al abrir y cerrar.
-            opacity: visible ? 1 : 0,
-            transform: visible ? "translateY(0)" : pop.bottom !== undefined ? "translateY(4px)" : "translateY(-4px)",
-            transition: `opacity ${FADE_MS}ms ease, transform ${FADE_MS}ms ease`,
-            animation: `${pop.bottom !== undefined ? "mm-pop-in-up" : "mm-pop-in"} ${FADE_MS}ms ease`,
-            pointerEvents: visible ? "auto" : "none",
-          }}
-        >
-          <div style={{ fontSize: 10, marginBottom: 6, opacity: 0.75, whiteSpace: "normal", overflowWrap: "anywhere" }}>
-            En <b style={{ fontWeight: 600 }}>{pop.stop}</b> combina con {pop.combos.length} {pop.combos.length === 1 ? "línea" : "líneas"}
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-            {pop.combos.map((c) => (
-              <button
-                key={c.r}
-                type="button"
-                onClick={onLineRequest ? () => onLineRequest(c.r) : undefined}
-                style={{
-                  background: c.c,
-                  color: readableTextColor(c.c),
-                  fontSize: 10,
-                  fontWeight: 700,
-                  lineHeight: 1,
-                  padding: "4px 6px",
-                  borderRadius: 5,
-                  border: "none",
-                  cursor: onLineRequest ? "pointer" : "default",
-                }}
-              >
-                {c.r}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <style>{`.mm-row-bg{fill:transparent;transition:fill .15s ease}.mm-row:hover .mm-row-bg{fill:color-mix(in oklab,var(--brand,#7f00ff) 12%,transparent)}.mm-scroll{scrollbar-width:thin;scrollbar-color:var(--border,#444) transparent}.mm-pulse{opacity:0;transform-box:fill-box;transform-origin:center;animation:mm-pulse .95s ease-out forwards}@keyframes mm-pulse{0%{opacity:.9;transform:scale(.7)}100%{opacity:0;transform:scale(2.4)}}@media (prefers-reduced-motion:reduce){.mm-pulse{animation:none}}`}</style>
     </div>
   )
 }

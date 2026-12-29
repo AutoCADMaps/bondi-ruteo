@@ -1951,10 +1951,10 @@
      "lon": -58.409469239254385
     }
    ],
-   "visible": true,
+   "visible": false,
    "folderId": "bviAZLddBfa4Ay99pHZV",
    "createdAt": 1790984435810,
-   "updatedAt": 1795561643137,
+   "updatedAt": 1798493213726,
    "ramalRef": "51G",
    "id": "8ff6e1b5-78e1-43d9-b3ad-75ffdfe77e93",
    "discontinued": false,
@@ -6523,8 +6523,8 @@
    "ramalRef": "51A",
    "ref": "51",
    "order": 0,
-   "visible": false,
-   "updatedAt": 1795561009302,
+   "visible": true,
+   "updatedAt": 1798493209757,
    "discontinued": false
   },
   {
@@ -20671,10 +20671,10 @@
      "lon": -58.23155612367533
     }
    ],
-   "visible": false,
+   "visible": true,
    "folderId": "CEYrs7CEodFuG9Pe4ZGM",
    "createdAt": 1790981921473,
-   "updatedAt": 1795561009447,
+   "updatedAt": 1798493233614,
    "ramalRef": "51B",
    "id": "ed76378b-a786-46a9-859e-e689a5cf4925",
    "order": 2,
@@ -49550,10 +49550,10 @@
      "lon": -58.46605419914469
     }
    ],
-   "visible": true,
+   "visible": false,
    "folderId": null,
    "createdAt": 1795561290884,
-   "updatedAt": 1795561290884,
+   "updatedAt": 1798493213321,
    "ramalRef": "51G.",
    "id": "6c84757e-6f0d-4b42-8b10-b7deb08e5324",
    "order": 7

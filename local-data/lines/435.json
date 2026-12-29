@@ -3255,10 +3255,10 @@
      "lon": -58.46604006594516
     }
    ],
-   "visible": true,
+   "visible": false,
    "folderId": null,
    "createdAt": 1795561627335,
-   "updatedAt": 1795561936404,
+   "updatedAt": 1798503762177,
    "ramalRef": "435A",
    "id": "8e3bd71a-a23c-4ded-9058-e9f7b7b6430c",
    "discontinued": false
@@ -6369,10 +6369,10 @@
      "lon": -58.38459853846498
     }
    ],
-   "visible": true,
+   "visible": false,
    "folderId": null,
    "createdAt": 1795561786497,
-   "updatedAt": 1795561943240,
+   "updatedAt": 1798503759133,
    "ramalRef": "435A.",
    "id": "183d386d-4c95-4cf2-925a-4ee6a6059dcf",
    "discontinued": false
@@ -9555,10 +9555,10 @@
      "lon": -58.46604006594516
     }
    ],
-   "visible": true,
+   "visible": false,
    "folderId": null,
    "createdAt": 1795561790552,
-   "updatedAt": 1795561881109,
+   "updatedAt": 1798503762152,
    "id": "f507d00f-54dc-43bd-add8-8c13a89d4ac8",
    "ramalRef": "435B"
   },
@@ -12712,10 +12712,10 @@
      "lon": -58.38459853846498
     }
    ],
-   "visible": true,
+   "visible": false,
    "folderId": null,
    "createdAt": 1795561883059,
-   "updatedAt": 1795561923878,
+   "updatedAt": 1798503762157,
    "id": "df7a9177-1467-45bd-af3c-c26fe9c9c3fc",
    "ramalRef": "435B."
   },
@@ -15201,10 +15201,10 @@
      "lon": -58.731050373104644
     }
    ],
-   "visible": true,
+   "visible": false,
    "folderId": null,
    "createdAt": 1795562000572,
-   "updatedAt": 1795562087034,
+   "updatedAt": 1798503762164,
    "id": "ebb63382-d2c1-4dd8-9f1d-7c4aa7d3b9db",
    "ramalRef": "435C"
   },
@@ -17986,10 +17986,10 @@
      "lon": -58.38459853846498
     }
    ],
-   "visible": true,
+   "visible": false,
    "folderId": null,
    "createdAt": 1795562090002,
-   "updatedAt": 1795562285333,
+   "updatedAt": 1798503762171,
    "id": "9b4e57cc-b928-4b6d-a203-cca6659f8f0c",
    "ramalRef": "435C."
   }

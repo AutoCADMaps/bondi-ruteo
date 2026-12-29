@@ -4,7 +4,7 @@
   {
    "id": "w88Gfatkcz2l8hBEGTjU",
    "ref": "44",
-   "color": "#005e00",
+   "color": "#3b82f6",
    "points": [
     {
      "lat": -34.657471790750094,
@@ -2070,13 +2070,13 @@
    "name": "Puente Alsina → Barrancas de Belgrano",
    "discontinued": false,
    "visible": false,
-   "updatedAt": 1798149943340
+   "updatedAt": 1798297857687
   },
   {
    "id": "XKCOLLe899LPUEPxp1Fx",
    "ref": "44",
    "name": "Barrancas de Belgrano → Puente Alsina",
-   "color": "#005e00",
+   "color": "#3b82f6",
    "createdAt": 1784510646241,
    "folderId": "Pq1htEPTtPDdC9cGSBlu",
    "ramalRef": "44",
@@ -3876,8 +3876,9 @@
     }
    ],
    "visible": false,
-   "updatedAt": 1798151289300,
-   "fractionOf": []
+   "updatedAt": 1798297862955,
+   "fractionOf": [],
+   "discontinued": false
   }
  ]
 }

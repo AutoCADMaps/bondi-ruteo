@@ -1329,8 +1329,8 @@
    "name": "Ramal A: Altos de San Lorenzo → Monasterio → Ensenada",
    "discontinued": false,
    "ramalRef": "275-A",
-   "visible": true,
-   "updatedAt": 1792760531065
+   "visible": false,
+   "updatedAt": 1798492127574
   },
   {
    "id": "RmrIqBuKRmYsK0coMLjT",
@@ -2728,8 +2728,8 @@
    "ramalRef": "275-A.",
    "name": "Ramal A: Ensenada → Monasterio → Altos de San Lorenzo",
    "discontinued": false,
-   "visible": true,
-   "updatedAt": 1792760528920
+   "visible": false,
+   "updatedAt": 1798492127773
   },
   {
    "id": "KDKbJ5uWugVojEusnJCp",
@@ -4995,8 +4995,8 @@
    "discontinued": false,
    "name": "Ramal B: Altos de San Lorenzo → x Bossinga → Punta Lara",
    "order": 2,
-   "visible": true,
-   "updatedAt": 1792760531025
+   "visible": false,
+   "updatedAt": 1798492127809
   },
   {
    "id": "84Z979FhMGGmqBwAr4PB",
@@ -7350,8 +7350,8 @@
    "discontinued": false,
    "name": "Ramal B: Punta Lara → x Bossinga → Altos de San Lorenzo",
    "order": 3,
-   "visible": true,
-   "updatedAt": 1792760531034
+   "visible": false,
+   "updatedAt": 1798492127843
   },
   {
    "id": "1RWbj7L73EW7YELIOP5N",
@@ -9717,8 +9717,8 @@
    "name": "Ramal C: Altos de San Lorenzo → 5 de Mayo → Muelle Boca Cerrada",
    "discontinued": false,
    "order": 4,
-   "visible": true,
-   "updatedAt": 1792760531044
+   "visible": false,
+   "updatedAt": 1798492127870
   },
   {
    "id": "DeQDzOZag91nqovpVoau",
@@ -12224,8 +12224,8 @@
    "name": "Ramal C: Muelle Boca Cerrada → 5 de Mayo → Altos de San Lorenzo",
    "discontinued": false,
    "order": 5,
-   "visible": true,
-   "updatedAt": 1792760531055
+   "visible": false,
+   "updatedAt": 1798492127908
   },
   {
    "id": "Y3w6ED83sVqwlJqCBMeM",
@@ -13923,8 +13923,8 @@
    "name": "Ramal D: Altos de San Lorenzo → x Diagonal 74 → Punta Lara",
    "discontinued": false,
    "order": 6,
-   "visible": true,
-   "updatedAt": 1792760531419
+   "visible": false,
+   "updatedAt": 1798492128014
   },
   {
    "id": "ccxsySoTO9uRCmxBJm6b",
@@ -15790,8 +15790,8 @@
    "discontinued": false,
    "name": "Ramal D: Punta Lara → x Diagonal 74 → Altos de San Lorenzo",
    "order": 7,
-   "visible": true,
-   "updatedAt": 1792760531499
+   "visible": false,
+   "updatedAt": 1798492128046
   },
   {
    "id": "bBWCC1SWVMcRNnnZeqyO",
@@ -16841,8 +16841,8 @@
    "name": "Ramal F: Altos de San Lorenzo → El Dique → Barrio Universitario",
    "discontinued": false,
    "order": 8,
-   "visible": true,
-   "updatedAt": 1792760531571
+   "visible": false,
+   "updatedAt": 1798492128077
   },
   {
    "id": "ll3HnSJZz00wWZd2jmjS",
@@ -17836,8 +17836,8 @@
    "name": "Ramal F: Barrio Universitario → El Dique → Altos de San Lorenzo",
    "discontinued": false,
    "order": 9,
-   "visible": true,
-   "updatedAt": 1792760531620
+   "visible": false,
+   "updatedAt": 1798492128106
   },
   {
    "id": "dg2YZc3ogjmN0Dr707gT",
@@ -19411,8 +19411,8 @@
    "name": "Ramal M: Altos de San Lorenzo → Mosconi → Cementerio de Ensenada",
    "discontinued": false,
    "order": 10,
-   "visible": true,
-   "updatedAt": 1792760532209
+   "visible": false,
+   "updatedAt": 1798492128163
   },
   {
    "id": "X0uru8PvAVfWga7BbOYJ",
@@ -20866,8 +20866,8 @@
    "name": "Ramal M: Cementerio de Ensenada → Mosconi → Altos de San Lorenzo",
    "discontinued": false,
    "order": 11,
-   "visible": true,
-   "updatedAt": 1792760532237
+   "visible": false,
+   "updatedAt": 1798492128229
   },
   {
    "id": "6v8SuI8euEE1PUzGMjz5",
@@ -22417,8 +22417,8 @@
    "name": "Ramal M: Altos de San Lorenzo → Mosconi → El Porteño → Cementerio de Ensenada",
    "discontinued": false,
    "order": 12,
-   "visible": true,
-   "updatedAt": 1792760532268
+   "visible": false,
+   "updatedAt": 1798492128271
   },
   {
    "id": "71izllmDPLdMB6zPFknk",
@@ -23860,8 +23860,8 @@
    "name": "Ramal M: Cementerio de Ensenada → El Porteño → Mosconi → Altos de San Lorenzo",
    "discontinued": false,
    "order": 13,
-   "visible": true,
-   "updatedAt": 1792760532294
+   "visible": false,
+   "updatedAt": 1798492128310
   },
   {
    "id": "UupjfVeMgGLwSIBLyT96",
@@ -25775,8 +25775,8 @@
    "ramalRef": "275-N",
    "name": "Ramal N: Altos de San Lorenzo → Escuela Naval Militar → Isla Santiago Oeste",
    "discontinued": false,
-   "visible": true,
-   "updatedAt": 1792760532322
+   "visible": false,
+   "updatedAt": 1798492128355
   },
   {
    "id": "hVKciGPAdyuCvdcyhb5j",
@@ -27630,8 +27630,8 @@
    "ramalRef": "275-N.",
    "name": "Ramal N: Isla Santiago Oeste → Escuela Naval Militar → Altos de San Lorenzo",
    "discontinued": false,
-   "visible": true,
-   "updatedAt": 1792760532412
+   "visible": false,
+   "updatedAt": 1798492128397
   },
   {
    "id": "eLDy7j4fYl45nTXg5SLK",
@@ -28963,8 +28963,8 @@
      "lon": -57.93865383741583
     }
    ],
-   "visible": true,
-   "updatedAt": 1792760532439
+   "visible": false,
+   "updatedAt": 1798492128453
   },
   {
    "id": "35wkaAGWscEPGb0Ma5b5",
@@ -30384,8 +30384,8 @@
      "lon": -57.929011189931884
     }
    ],
-   "visible": true,
-   "updatedAt": 1792760532465
+   "visible": false,
+   "updatedAt": 1798492128498
   }
  ]
 }
